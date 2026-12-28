@@ -2,12 +2,12 @@
 /// véhicule, cartes.
 library;
 
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
+import '../composants/insigne.dart';
+import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../logique/session.dart';
@@ -29,6 +29,7 @@ void agirEtAnnoncer(BuildContext context, Session session, void Function(Partie 
   final messager = ScaffoldMessenger.of(context);
   session.agir(action);
   final lignes = session.partie.journal.skip(avant).toList();
+  if (session.partie.terminee) messager.hideCurrentSnackBar();
   if (lignes.isEmpty || session.partie.terminee) return;
   messager
     ..hideCurrentSnackBar()
@@ -99,6 +100,19 @@ class FeuilleSoldat extends StatelessWidget {
                 children: [
                   Text('${s.numero}. ${s.nom}', style: styleTitre(21)),
                   Text(j.nom, style: _texte),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${Grade.pour(s.etoiles).nom}, '
+                          '${s.etoiles} étoile${s.etoiles > 1 ? 's' : ''}',
+                          style: _texte,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Insigne(Grade.pour(s.etoiles), taille: 20),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -162,8 +176,7 @@ class FeuilleSoldat extends StatelessWidget {
             GrosBouton(
               'Au hasard',
               icone: Icons.casino,
-              onPressed: () =>
-                  Navigator.pop(c, Bonus.values[Random().nextInt(Bonus.values.length)]),
+              onPressed: () => Navigator.pop(c, session.partie.bonusAuHasard()),
             ),
             const SizedBox(height: 8),
             for (final b in Bonus.values)
@@ -184,7 +197,7 @@ class FeuilleSoldat extends StatelessWidget {
       builder: (_) => _DialogueSurnom(actuel: s.surnom ?? ''),
     );
     if (nom == null) return;
-    session.agir((p) => p.soldats[id].surnom = nom.trim().isEmpty ? null : nom.trim());
+    session.surnommer(id, nom.trim().isEmpty ? null : nom.trim());
   }
 }
 
@@ -198,10 +211,20 @@ class _DialogueSurnom extends StatefulWidget {
 
 class _DialogueSurnomState extends State<_DialogueSurnom> {
   late final _champ = TextEditingController(text: widget.actuel);
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) _champ.clear();
+    });
+  }
 
   @override
   void dispose() {
     _champ.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -212,7 +235,7 @@ class _DialogueSurnomState extends State<_DialogueSurnom> {
       controller: _champ,
       maxLength: 14,
       textCapitalization: TextCapitalization.words,
-      onTap: _champ.clear,
+      focusNode: _focus,
       onSubmitted: (v) => Navigator.pop(context, v),
     ),
     actions: [
@@ -306,7 +329,9 @@ class _FeuilleCartesState extends State<FeuilleCartes> {
       case Carte.frappe || Carte.fumigene:
         agirEtAnnoncer(page, session, (p) => p.poserEffet(p.joueurs[j.index], c));
       case Carte.radio:
-        final adversaires = p.joueurs.where((a) => a.equipe != j.equipe).toList();
+        final adversaires = p.joueurs
+            .where((a) => a.equipe != j.equipe && p.soldatsDe(a.index).any((s) => s.vivant))
+            .toList();
         final cible = adversaires.length == 1
             ? adversaires.single.index
             : await ouvrirFeuille<int>(
@@ -393,5 +418,60 @@ class _FeuilleCartesState extends State<FeuilleCartes> {
   static String _nombre(Joueur j, Carte c) {
     final n = j.main.where((x) => x == c).length;
     return n > 1 ? ' x$n' : '';
+  }
+}
+
+// --- Mission secrète --------------------------------------------------------
+
+class FeuilleMission extends StatelessWidget {
+  const FeuilleMission({super.key, required this.session});
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = session.partie;
+    final j = p.joueurActif;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Mission secrète', style: styleTitre(24)),
+        const SizedBox(height: 4),
+        Text('Pour les yeux ${deNom(j.nom)} seulement !', style: _texte),
+        const SizedBox(height: 16),
+        Text(
+          missions[j.mission!].texte,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
+        ),
+        const SizedBox(height: 16),
+        GrosBouton(
+          'Mission réussie !',
+          icone: Icons.star,
+          onPressed: () {
+            final page = Navigator.of(context).context;
+            Navigator.pop(context);
+            agirEtAnnoncer(page, session, (p) => p.reussirMission(p.joueurActif));
+          },
+        ),
+        const SizedBox(height: 6),
+        Text(
+          p.reglages.avecCartes
+              ? 'Montre-la aux autres. Tu gagnes une carte, et une étoile pour tes soldats.'
+              : 'Montre-la aux autres. Tes soldats gagnent une étoile.',
+          style: _texte,
+        ),
+        const SizedBox(height: 14),
+        GrosBouton(
+          j.missionChangee ? 'Déjà échangée pendant ce tour' : 'Trop dure : changer de mission',
+          icone: Icons.refresh,
+          couleur: Teintes.cartonSombre,
+          onPressed: j.missionChangee
+              ? null
+              : () {
+                  Navigator.pop(context);
+                  session.agir((p) => p.changerMission(p.joueurActif));
+                },
+        ),
+      ],
+    );
   }
 }

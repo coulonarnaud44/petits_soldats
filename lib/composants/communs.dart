@@ -12,9 +12,13 @@ class FondCarte extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: const _PeintreRelief(),
-    child: SizedBox.expand(child: child),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    // Heure et batterie en clair sur le fond vert
+    value: SystemUiOverlayStyle.light,
+    child: CustomPaint(
+      painter: const _PeintreRelief(),
+      child: SizedBox.expand(child: child),
+    ),
   );
 }
 

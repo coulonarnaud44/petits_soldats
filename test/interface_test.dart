@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petits_soldats/ecrans/jeu.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
+import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/session.dart';
+import 'package:petits_soldats/logique/sons.dart';
 import 'package:petits_soldats/main.dart';
 import 'package:petits_soldats/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,7 +78,12 @@ Future<Session> ouvrirPartie(
 
 void main() {
   setUpAll(chargerPoliceRoboto);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final joues = <Son>[];
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    joues.clear();
+    Sons.lecteur = (s) async => joues.add(s);
+  });
 
   testWidgets('de l\'accueil au premier tir, puis reprise de la partie à jour', (t) async {
     await lancer(t, const PetitsSoldats());
@@ -241,5 +248,99 @@ void main() {
     await toucher(t, find.text('Oui, gagné !'));
     expect(find.textContaining('Victoire d'), findsOneWidget);
     await photo(t, '17_victoire');
+  });
+
+  testWidgets('le résultat du dé reste caché tant qu\'il roule', (t) async {
+    await ouvrirPartie(
+      t,
+      avant: (p) {
+        while (p.deCarte! > 15) {
+          p.finirTour();
+        }
+        p.passage = true;
+      },
+    );
+    await t.tap(find.text('Lancer le dé'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await photo(t, '18_de_roule');
+    expect(find.text('Pas de carte cette fois.'), findsNothing);
+    expect(find.text('C\'est parti'), findsNothing);
+    await t.pumpAndSettle();
+    expect(find.text('C\'est parti'), findsOneWidget);
+    expect(joues, [Son.de]);
+  });
+
+  testWidgets('mission, bruitages, victoire, grades puis caserne', (t) async {
+    final session = await ouvrirPartie(t);
+    await toucher(t, find.text('Ma mission secrète'));
+    await photo(t, '19_mission');
+    await toucher(t, find.text('Mission réussie !'));
+    expect(joues.last, Son.mission);
+    final moi = session.partie.actif;
+    session.agir((p) {
+      for (final s in p.soldatsDe(1 - p.actif)) {
+        p.toucher(s);
+      }
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1300));
+    await photo(t, '20_victoire_confettis');
+    expect(joues.last, Son.victoire);
+    await t.pumpAndSettle();
+    expect(find.text('Montée en grade'), findsOneWidget);
+    await t.ensureVisible(find.text('Revanche'));
+    await t.pumpAndSettle();
+    await photo(t, '21_grades');
+    final c = await Caserne.lire();
+    expect(c.dossier(session.partie, session.partie.soldatsDe(moi).first).etoiles, 3);
+
+    await t.pumpWidget(const SizedBox());
+    await lancer(t, const PetitsSoldats());
+    await toucher(t, find.text('La caserne'));
+    await photo(t, '22_caserne');
+    await toucher(t, find.byTooltip('Dissoudre l\'armée'));
+    await toucher(t, find.text('Dissoudre'));
+    expect((await Caserne.lire()).armees.length, 1);
+  });
+
+  testWidgets('nom : vidé en entrant, gardé si on ressort sans écrire, doublon refusé', (t) async {
+    await lancer(t, const PetitsSoldats());
+    await toucher(t, find.text('Nouvelle partie'));
+    final champs = find.byType(TextField);
+    await t.tap(champs.first);
+    await t.enterText(champs.first, 'Léo');
+    await t.tap(champs.first);
+    await t.pumpAndSettle();
+    expect(find.text('Léo'), findsOneWidget);
+    await t.tap(champs.last);
+    await t.pumpAndSettle();
+    await t.tap(champs.first);
+    await t.pumpAndSettle();
+    expect(find.text('Léo'), findsNothing);
+    await t.tap(champs.last);
+    await t.pumpAndSettle();
+    expect(find.text('Léo'), findsOneWidget);
+    await t.enterText(champs.last, 'léo');
+    await t.pumpAndSettle();
+    expect(find.text('Deux joueurs ont le même nom.'), findsOneWidget);
+  });
+
+  testWidgets('grands caractères : rien ne déborde', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await lancer(t, const PetitsSoldats());
+    await photo(t, '23_accueil_grand');
+    await toucher(t, find.text('Nouvelle partie'));
+    await toucher(t, find.text('Suivant'));
+    await toucher(t, find.text('Suivant'));
+    await photo(t, '24_escouade_grand');
+    await toucher(t, find.text('Suivant'));
+    await toucher(t, find.text('Commencer la partie'));
+    await toucher(t, find.text('Lancer le dé'));
+    await toucher(t, find.text('C\'est parti'));
+    await photo(t, '25_tour_grand');
+    await t.drag(find.byType(ListView), const Offset(0, -900));
+    await t.pumpAndSettle();
   });
 }

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'caserne.dart';
 import 'modeles.dart';
 import 'partie.dart';
+import 'sons.dart';
 
 /// Lecture et écriture sur le téléphone.
 class Stockage {
@@ -76,8 +78,31 @@ class Session extends ChangeNotifier {
   void agir(void Function(Partie p) action) {
     _historique.add(jsonEncode(_partie.toJson()));
     if (_historique.length > _annulationsMax) _historique.removeAt(0);
+    _partie.sons.clear();
+    final etaitFinie = _partie.terminee;
     action(_partie);
+    if (_partie.sons.isNotEmpty) {
+      Sons.jouer(_partie.sons.reduce((a, b) => a.index > b.index ? a : b));
+    }
+    if (_partie.terminee && !etaitFinie) {
+      _modifierCaserne((c, p) => c.recompenser(p));
+    }
     _enregistrer();
+  }
+
+  void surnommer(int id, String? surnom) {
+    agir((p) => p.soldats[id].surnom = surnom);
+    _modifierCaserne((c, p) => c.dossier(p, p.soldats[id]).surnom = surnom);
+  }
+
+  void _modifierCaserne(void Function(Caserne c, Partie p) action) {
+    // État figé : la partie peut être annulée avant la fin de l'écriture
+    final fige = Partie.fromJson(jsonDecode(jsonEncode(_partie.toJson())) as Json);
+    _ecriture = _ecriture.then((_) async {
+      final caserne = await Caserne.lire();
+      action(caserne, fige);
+      await caserne.ecrire();
+    });
   }
 
   void annuler() {

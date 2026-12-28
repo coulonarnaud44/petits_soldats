@@ -1,10 +1,16 @@
 import 'dart:math';
 
 import 'modeles.dart';
+import 'sons.dart';
 
 /// « de Léo », mais « d'Emma ».
 String deNom(String nom) =>
     RegExp('^[aeiouyàâäéèêëîïôöûüh]', caseSensitive: false).hasMatch(nom) ? 'd\'$nom' : 'de $nom';
+
+/// « Léo, Emma et Papa ».
+String enumerer(List<String> noms) => noms.length < 2
+    ? noms.join()
+    : '${noms.sublist(0, noms.length - 1).join(', ')} et ${noms.last}';
 
 /// État complet d'une partie et application des règles.
 ///
@@ -19,6 +25,7 @@ class Partie {
     required this.actif,
     required this.premier,
     required this.pioche,
+    required this.graine,
   });
 
   /// Crée une partie ; le premier joueur est tiré au sort.
@@ -60,8 +67,14 @@ class Partie {
       actif: premier,
       premier: premier,
       pioche: [],
+      graine: alea.nextInt(1 << 31),
     );
-    partie._debuterTour(alea);
+    if (reglages.avecMissions) {
+      for (final j in joueurs) {
+        partie._donnerMission(j);
+      }
+    }
+    partie._debuterTour();
     return partie;
   }
 
@@ -72,6 +85,14 @@ class Partie {
   final List<Carte> pioche;
   final List<Effet> effets = [];
   final List<String> journal = [];
+
+  /// Origine de tous les tirages, et identifiant de la partie. Le même moment
+  /// donne toujours le même tirage : annuler ne permet pas de rejouer un dé.
+  final int graine;
+  int toursJoues = 0;
+
+  /// Bruitages de la dernière action (non enregistrés).
+  final List<Son> sons = [];
 
   int actif;
   final int premier;
@@ -105,9 +126,29 @@ class Partie {
   List<Soldat> soldatsDe(int joueur) => soldats.where((s) => s.joueur == joueur).toList();
   List<Vehicule> vehiculesDe(int joueur) => vehicules.where((v) => v.joueur == joueur).toList();
 
-  String nomEquipe(int equipe) =>
-      joueurs.where((j) => j.equipe == equipe).map((j) => j.nom).join(' et ');
+  String nomEquipe(int equipe) => enumerer([
+    for (final j in joueurs)
+      if (j.equipe == equipe) j.nom,
+  ]);
   String designer(Soldat s) => '${s.nom} n° ${s.numero} (${joueurs[s.joueur].nom})';
+
+  /// Classe et rang dans la classe : reste le même d'une partie à l'autre.
+  String matricule(Soldat s) {
+    final rang = soldats
+        .where((a) => a.joueur == s.joueur && a.classe == s.classe && a.id <= s.id)
+        .length;
+    return '${s.classe.name}-$rang';
+  }
+
+  /// Survivre, gagner et réussir une mission rapportent chacun une étoile.
+  int etoilesGagnees(Soldat s) =>
+      (s.vivant ? 1 : 0) +
+      (gagnant == equipeDe(s) ? 1 : 0) +
+      (joueurs[s.joueur].missionsReussies > 0 ? 1 : 0);
+
+  /// Contenu d'une caisse ouverte maintenant.
+  Bonus bonusAuHasard() =>
+      Bonus.values[Random(graine + journal.length * 7919).nextInt(Bonus.values.length)];
 
   int deplacement(Soldat s) => s.classe.deplacement + (s.bonus == Bonus.adrenaline ? 2 : 0);
   int portee(Soldat s) => s.classe.portee + (s.bonus == Bonus.lunette ? 2 : 0);
@@ -122,12 +163,14 @@ class Partie {
   void ranimer(Soldat s) {
     if (s.vivant) return;
     s.vivant = true;
+    sons.add(Son.retour);
     _noter('${designer(s)} revient en jeu.');
   }
 
   void donnerBonus(Soldat s, Bonus b) {
     if (!s.vivant) return;
     s.bonus = b;
+    sons.add(Son.caisse);
     _noter('${designer(s)} ramasse : ${b.nom}.');
   }
 
@@ -136,12 +179,43 @@ class Partie {
   void toucherVehicule(Vehicule v) {
     if (v.detruit) return;
     v.resistance--;
+    sons.add(v.detruit ? Son.explosion : Son.vehicule);
     _noter('${v.type.nom} ${deNom(joueurs[v.joueur].nom)} : touché.');
     if (v.detruit) explosionsATraiter.add(v.id);
   }
 
   void ramenerDrapeau() =>
       _terminer(joueurActif.equipe, '${joueurActif.nom} a ramené le drapeau !');
+
+  // --- Missions secrètes ---------------------------------------------------
+
+  void reussirMission(Joueur j) {
+    if (j.mission == null) return;
+    j.missionsReussies++;
+    sons.add(Son.mission);
+    _noter('Mission réussie pour ${j.nom} : ${missions[j.mission!].texte}');
+    if (reglages.avecCartes) {
+      _piocher(j);
+      _noter('${j.nom} gagne une carte.');
+    }
+    _donnerMission(j);
+  }
+
+  void changerMission(Joueur j) {
+    if (j.mission == null || j.missionChangee) return;
+    j.missionChangee = true;
+    _donnerMission(j);
+  }
+
+  void _donnerMission(Joueur j) {
+    final possibles = [
+      for (final (i, m) in missions.indexed)
+        if (i != j.mission && (!m.vehicule || vehiculesDe(j.index).any((v) => !v.detruit))) i,
+    ];
+    // Le nombre de missions déjà vues entre dans le tirage, pour varier
+    final tirage = Random(graine + 31 * j.index + 101 * toursJoues + 1009 * j.missionsReussies);
+    j.mission = possibles[tirage.nextInt(possibles.length)];
+  }
 
   /// Règle la première explosion en attente avec les soldats désignés.
   void resoudreExplosion(Set<int> touches) {
@@ -157,6 +231,7 @@ class Partie {
   void resoudreFrappe(Set<int> touches) {
     if (frappesATraiter == 0) return;
     frappesATraiter--;
+    sons.add(Son.frappe);
     _noter('La frappe aérienne tombe !');
     for (final t in touches) {
       _toucher(soldats[t]);
@@ -192,10 +267,13 @@ class Partie {
   void prendreLaMain() => passage = false;
 
   /// Termine le tour du joueur actif et passe au prochain joueur en vie.
-  void finirTour({bool tientZone = false, Random? hasard}) {
+  void finirTour({bool tientZone = false}) {
     if (terminee) return;
     final fini = joueurActif;
-    fini.radioBrouillee = false;
+    fini
+      ..radioBrouillee = false
+      ..missionChangee = false;
+    toursJoues++;
     if (!reglages.adrenalinePermanente) {
       for (final s in soldatsDe(actif)) {
         if (s.bonus == Bonus.adrenaline) s.bonus = null;
@@ -224,24 +302,30 @@ class Partie {
       effets.removeWhere((e) => e.repere == actif);
       if (!_enVie(actif)) joueurs[actif].radioBrouillee = false;
     } while (!_enVie(actif));
-    _debuterTour(hasard ?? Random());
+    _debuterTour();
   }
 
   bool _enVie(int joueur) => soldats.any((s) => s.joueur == joueur && s.vivant);
 
-  void _debuterTour(Random hasard) {
+  void _debuterTour() {
+    final hasard = Random(graine + 15485863 * toursJoues);
     passage = true;
     cartePiochee = null;
     deCarte = reglages.avecCartes ? hasard.nextInt(20) + 1 : null;
     if ((deCarte ?? 0) > seuilDeCarte) {
-      if (pioche.isEmpty) {
-        pioche.addAll([for (final c in Carte.values) ...List.filled(4, c)]);
-        pioche.shuffle(hasard);
-      }
-      cartePiochee = pioche.removeLast();
-      joueurActif.main.add(cartePiochee!);
+      cartePiochee = _piocher(joueurActif);
     }
     _noter('— Tour $tour : ${joueurActif.nom} —');
+  }
+
+  Carte _piocher(Joueur j) {
+    if (pioche.isEmpty) {
+      pioche.addAll([for (final c in Carte.values) ...List.filled(4, c)]);
+      pioche.shuffle(Random(graine + journal.length));
+    }
+    final carte = pioche.removeLast();
+    j.main.add(carte);
+    return carte;
   }
 
   // --- Outils --------------------------------------------------------------
@@ -252,14 +336,27 @@ class Partie {
     if (!s.vivant) return;
     if (s.bonus == Bonus.gilet) {
       s.bonus = null;
+      sons.add(Son.gilet);
       _noter('Le gilet protège ${designer(s)} !');
       return;
     }
     s
       ..vivant = false
       ..bonus = null;
-    _noter('${designer(s)} est éliminé.');
+    sons.add(Son.touche);
+    _noter('${designer(s)} ${_chutes[(graine + journal.length) % _chutes.length]}.');
   }
+
+  static const _chutes = [
+    'est éliminé',
+    'mord la poussière',
+    'retourne dans la boîte à jouets',
+    'fait une sieste',
+    'tombe dans les pommes',
+    'a oublié de se cacher',
+    'voit des petites étoiles',
+    'part en vacances',
+  ];
 
   void _verifierSurvivants() {
     // Une explosion ou une frappe à régler peut encore tout changer.
@@ -278,7 +375,7 @@ class Partie {
     final premiers = scores.keys.where((e) => scores[e] == meilleur).toList();
     _terminer(
       premiers.length == 1 ? premiers.single : null,
-      'Fin du dernier tour : $meilleur soldats en vie.',
+      'Fin du dernier tour : $meilleur soldat${meilleur > 1 ? 's' : ''} en vie.',
     );
   }
 
@@ -286,6 +383,7 @@ class Partie {
     terminee = true;
     gagnant = equipe;
     raisonFin = raison;
+    sons.add(Son.victoire);
     _noter(raison);
   }
 
@@ -300,6 +398,8 @@ class Partie {
     'effets': [for (final e in effets) e.toJson()],
     'journal': journal,
     'actif': actif,
+    'graine': graine,
+    'toursJoues': toursJoues,
     'premier': premier,
     'tour': tour,
     'passage': passage,
@@ -324,6 +424,7 @@ class Partie {
       actif: j['actif'] as int,
       premier: j['premier'] as int,
       pioche: [for (final c in j['pioche'] as List) Carte.values.byName(c as String)],
+      graine: j['graine'] as int? ?? 0,
     );
     p.effets.addAll(liste('effets', Effet.fromJson));
     p.journal.addAll((j['journal'] as List).cast<String>());
@@ -331,6 +432,7 @@ class Partie {
     final carte = j['cartePiochee'] as String?;
     return p
       ..tour = j['tour'] as int
+      ..toursJoues = j['toursJoues'] as int? ?? 0
       ..passage = j['passage'] as bool
       ..cartePiochee = carte == null ? null : Carte.values.byName(carte)
       ..deCarte = j['deCarte'] as int?

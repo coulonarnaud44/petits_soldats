@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
+import 'package:petits_soldats/logique/sons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Partie creer({int joueurs = 2, Reglages? reglages, List<int>? equipes, int graine = 1}) =>
     Partie.nouvelle(reglages ?? Reglages(), [
@@ -53,13 +56,12 @@ void main() {
 
   test('dé 20 : une carte seulement au-dessus de 15, environ 1 tour sur 4', () {
     final p = creer();
-    final alea = Random(3);
     final vus = <int>{};
     var cartes = 0;
     for (var i = 0; i < 2000; i++) {
       final suivant = p.joueurs[1 - p.actif];
       final avant = suivant.main.length;
-      p.finirTour(hasard: alea);
+      p.finirTour();
       vus.add(p.deCarte!);
       expect(p.cartePiochee != null, p.deCarte! > 15);
       expect(suivant.main.length - avant, p.deCarte! > 15 ? 1 : 0);
@@ -222,7 +224,7 @@ void main() {
             case 3 || 4:
               p.toucher(auHasard());
             default:
-              p.finirTour(hasard: alea);
+              p.finirTour();
               expect(p.soldatsDe(p.actif).any((s) => s.vivant), isTrue);
           }
         }
@@ -230,5 +232,104 @@ void main() {
       expect(p.terminee, isTrue, reason: 'graine $graine');
       expect(p.soldats.any((s) => !s.vivant && s.bonus != null), isFalse);
     }
+  });
+
+  test('annuler ne permet pas de rejouer le dé ni la caisse', () {
+    for (var graine = 0; graine < 30; graine++) {
+      final p = creer(graine: graine);
+      final avant = jsonEncode(p.toJson());
+      p.finirTour();
+      final q = Partie.fromJson(jsonDecode(avant) as Json)..finirTour();
+      expect(q.deCarte, p.deCarte);
+      expect(q.cartePiochee, p.cartePiochee);
+      expect(q.bonusAuHasard(), p.bonusAuHasard());
+    }
+  });
+
+  test('mission : récompense, nouveau défi, un seul échange par tour', () {
+    final p = creer();
+    final j = p.joueurActif;
+    final cartes = j.main.length;
+    final premiere = j.mission;
+    p.changerMission(j);
+    final deuxieme = j.mission;
+    expect(deuxieme, isNot(premiere));
+    p.changerMission(j);
+    expect(j.mission, deuxieme);
+    p.reussirMission(j);
+    expect(j.missionsReussies, 1);
+    expect(j.main.length, cartes + 1);
+    expect(j.mission, isNot(deuxieme));
+    expect(p.sons, contains(Son.mission));
+  });
+
+  test('missions de véhicule : jamais pour qui n\'en a plus', () {
+    for (var graine = 0; graine < 60; graine++) {
+      final p = creer(graine: graine);
+      final j = p.joueurActif;
+      p.vehiculesDe(j.index).first.resistance = 0;
+      p.reussirMission(j);
+      expect(missions[j.mission!].vehicule, isFalse);
+    }
+  });
+
+  test('ancienne sauvegarde sans missions ni étoiles : toujours lisible', () {
+    final j = jsonDecode(jsonEncode(creer().toJson())) as Json;
+    j
+      ..remove('graine')
+      ..remove('toursJoues');
+    (j['reglages'] as Json).remove('missions');
+    for (final e in j['joueurs'] as List) {
+      (e as Json)
+        ..remove('mission')
+        ..remove('missionsReussies')
+        ..remove('missionChangee');
+    }
+    for (final e in j['soldats'] as List) {
+      (e as Json).remove('etoiles');
+    }
+    final p = Partie.fromJson(j)..finirTour();
+    expect(p.joueurActif.mission, isNull);
+  });
+
+  group('caserne', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Partie finie(int graine) {
+      final p = creer(graine: graine);
+      for (final s in p.soldatsDe(1)) {
+        p.toucher(s);
+      }
+      return p;
+    }
+
+    test('étoiles gardées, jamais comptées deux fois pour la même partie', () async {
+      final p = finie(1);
+      p.soldatsDe(0).first.surnom = 'Rambo';
+      final c = await Caserne.lire();
+      c.recompenser(p);
+      c.recompenser(p);
+      await c.ecrire();
+      final relue = await Caserne.lire();
+      final q = creer(graine: 2);
+      relue.equiper(q);
+      expect(q.soldatsDe(0).first.etoiles, 2);
+      expect(q.soldatsDe(0).first.surnom, 'Rambo');
+      expect(q.soldatsDe(1).first.etoiles, 0);
+      relue.recompenser(finie(2));
+      expect(relue.dossier(q, q.soldatsDe(0).first).etoiles, 4);
+    });
+
+    test('grades', () {
+      expect(Grade.pour(0), Grade.recrue);
+      expect(Grade.pour(6), Grade.caporal);
+      expect(Grade.pour(500), Grade.general);
+      expect(Grade.general.suivant, isNull);
+    });
+  });
+
+  test('énumération des équipes', () {
+    expect(enumerer(['Léo']), 'Léo');
+    expect(enumerer(['Léo', 'Emma', 'Papa']), 'Léo, Emma et Papa');
   });
 }

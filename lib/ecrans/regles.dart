@@ -80,6 +80,20 @@ class EcranRegles extends StatelessWidget {
           _section('Les cartes', [
             for (final c in Carte.values) _ligne(_icone(iconeCarte(c)), c.nom, c.detail),
           ]),
+          _section('Les missions secrètes', const [
+            Text(
+              'Chaque joueur a un défi que les autres ne connaissent pas. Réussi ? '
+              'Montre-le : tu gagnes une carte et tu reçois un nouveau défi.',
+              style: _texte,
+            ),
+          ]),
+          _section('Les grades', const [
+            Text(
+              'Après chaque partie, tes soldats gagnent des étoiles et montent en grade, '
+              'de recrue à général. Retrouve-les dans la caserne.',
+              style: _texte,
+            ),
+          ]),
           _section('Le décor', [
             _ligne(
               _icone(Icons.terrain),

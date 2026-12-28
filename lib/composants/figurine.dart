@@ -83,28 +83,34 @@ class Figurine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: classe.nom,
-    child: CustomPaint(size: Size.square(taille), painter: _PeintreSoldat(classe, couleur, vivant)),
+    // Bascule quand le soldat est éliminé, se relève quand il revient
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: vivant ? 0 : 1),
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeIn,
+      builder: (_, chute, _) =>
+          CustomPaint(size: Size.square(taille), painter: _PeintreSoldat(classe, couleur, chute)),
+    ),
   );
 }
 
 class _PeintreSoldat extends CustomPainter {
-  const _PeintreSoldat(this.classe, this.couleur, this.vivant);
+  const _PeintreSoldat(this.classe, this.couleur, this.chute);
   final Classe classe;
   final Color couleur;
-  final bool vivant;
+
+  /// 0 debout, 1 renversé.
+  final double chute;
 
   @override
   void paint(Canvas toile, Size taille) {
     toile.scale(taille.width / 120);
-    final teinte = vivant ? couleur : Color.lerp(couleur, const Color(0xFF9A9A90), 0.75)!;
-    if (!vivant) {
-      // Figurine renversée sur la table
-      toile
-        ..translate(8, 104)
-        ..rotate(-1.45)
-        ..scale(0.92)
-        ..translate(-14, -8);
-    }
+    final teinte = Color.lerp(couleur, const Color(0xFF9A9A90), 0.75 * chute)!;
+    toile
+      ..translate(8 * chute, 104 * chute)
+      ..rotate(-1.45 * chute)
+      ..scale(1 - 0.08 * chute)
+      ..translate(-14 * chute, -8 * chute);
     final couche = classe == Classe.sniper;
     _peindre(toile, [
       _Piece.forme(
@@ -192,7 +198,7 @@ class _PeintreSoldat extends CustomPainter {
 
   @override
   bool shouldRepaint(_PeintreSoldat a) =>
-      a.classe != classe || a.couleur != couleur || a.vivant != vivant;
+      a.classe != classe || a.couleur != couleur || a.chute != chute;
 }
 
 /// Petite voiture vue de profil.

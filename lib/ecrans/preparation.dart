@@ -2,11 +2,29 @@ import 'package:flutter/material.dart';
 
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
+import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../logique/session.dart';
 import '../theme.dart';
 import 'jeu.dart';
+
+/// Lance une partie à la place de l'écran actuel, avec les soldats de la caserne.
+Future<void> demarrerPartie(
+  BuildContext context,
+  Reglages reglages,
+  List<ConfigJoueur> joueurs,
+) async {
+  final navigateur = Navigator.of(context);
+  final partie = Partie.nouvelle(reglages, joueurs);
+  (await Caserne.lire()).equiper(partie);
+  await Stockage.ecrireConfig(reglages, joueurs);
+  await Stockage.ecrirePartie(partie);
+  if (!navigateur.mounted) return;
+  await navigateur.pushReplacement(
+    MaterialPageRoute<void>(builder: (_) => EcranJeu(session: Session(partie))),
+  );
+}
 
 /// Préparation en étapes : joueurs, mission, puis une escouade par joueur.
 class EcranPreparation extends StatefulWidget {
@@ -28,6 +46,28 @@ class _EcranPreparationState extends State<EcranPreparation> {
     _joueursMax,
     (_) => TextEditingController(),
   );
+
+  /// Nom présent quand on est entré dans le champ.
+  String _nomAvant = '';
+
+  // Le champ se vide quand on y entre, pas à chaque toucher : sinon déplacer le
+  // curseur effacerait ce qu'on vient d'écrire. Ressorti vide, il garde son nom.
+  late final List<FocusNode> _focus = List.generate(_joueursMax, (i) {
+    final noeud = FocusNode();
+    noeud.addListener(() {
+      if (!mounted || i >= _joueurs.length) return;
+      setState(() {
+        if (noeud.hasFocus) {
+          _nomAvant = _joueurs[i].nom;
+          _joueurs[i].nom = '';
+        } else if (_joueurs[i].nom.trim().isEmpty) {
+          _joueurs[i].nom = _nomAvant;
+        }
+        _noms[i].text = _joueurs[i].nom;
+      });
+    });
+    return noeud;
+  });
   bool _pret = false;
   int _etape = 0;
 
@@ -41,6 +81,9 @@ class _EcranPreparationState extends State<EcranPreparation> {
   void dispose() {
     for (final n in _noms) {
       n.dispose();
+    }
+    for (final f in _focus) {
+      f.dispose();
     }
     super.dispose();
   }
@@ -86,6 +129,9 @@ class _EcranPreparationState extends State<EcranPreparation> {
 
   /// Message qui bloque l'étape en cours, ou `null`.
   String? get _blocage {
+    final noms = {for (final (i, _) in _joueurs.indexed) _nom(i).toLowerCase()};
+    if (_etape == 0 && noms.length < _joueurs.length) return 'Deux joueurs ont le même nom.';
+
     if (_etape == 0 && _reglages.enEquipes && {for (final j in _joueurs) j.equipe}.length < 2) {
       return 'Il faut au moins un joueur dans chaque équipe.';
     }
@@ -100,13 +146,7 @@ class _EcranPreparationState extends State<EcranPreparation> {
       setState(() => _etape++);
       return;
     }
-    final partie = Partie.nouvelle(_reglages, _joueurs);
-    await Stockage.ecrireConfig(_reglages, _joueurs);
-    await Stockage.ecrirePartie(partie);
-    if (!mounted) return;
-    await Navigator.of(
-      context,
-    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => EcranJeu(session: Session(partie))));
+    await demarrerPartie(context, _reglages, _joueurs);
   }
 
   @override
@@ -211,6 +251,7 @@ class _EcranPreparationState extends State<EcranPreparation> {
                 Expanded(
                   child: TextField(
                     controller: _noms[i],
+                    focusNode: _focus[i],
                     maxLength: 14,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
@@ -218,12 +259,7 @@ class _EcranPreparationState extends State<EcranPreparation> {
                       hintText: 'Joueur ${i + 1}',
                       counterText: '',
                     ),
-                    // Le champ se vide au toucher : rien à effacer avant d'écrire
-                    onTap: () {
-                      _noms[i].clear();
-                      j.nom = '';
-                    },
-                    onChanged: (v) => j.nom = v,
+                    onChanged: (v) => setState(() => j.nom = v),
                   ),
                 ),
               ],
@@ -348,6 +384,12 @@ class _EcranPreparationState extends State<EcranPreparation> {
             ),
             value: _reglages.avecCartes,
             onChanged: (v) => setState(() => _reglages.avecCartes = v),
+          ),
+          SwitchListTile(
+            title: const Text('Missions secrètes', style: _libelle),
+            subtitle: const Text('Un défi caché pour chaque joueur', style: _detail),
+            value: _reglages.avecMissions,
+            onChanged: (v) => setState(() => _reglages.avecMissions = v),
           ),
           SwitchListTile(
             title: const Text('Adrénaline permanente', style: _libelle),

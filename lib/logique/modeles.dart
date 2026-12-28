@@ -140,6 +140,34 @@ enum ModeVictoire {
 /// Au début du tour, on pioche une carte si le dé 20 dépasse cette valeur.
 const int seuilDeCarte = 15;
 
+/// Mission secrète : les autres joueurs font confiance, comme pour les mesures.
+class Mission {
+  const Mission(this.texte, {this.vehicule = false});
+  final String texte;
+
+  /// Demande d'avoir encore un véhicule en état.
+  final bool vehicule;
+}
+
+/// L'ordre compte : les parties enregistrées retiennent le numéro.
+const List<Mission> missions = [
+  Mission('Amène un soldat tout en haut du décor le plus haut de la table.'),
+  Mission('Cache 3 de tes soldats derrière le même décor.'),
+  Mission('Mets 3 de tes soldats en ligne, côte à côte.'),
+  Mission('Amène un soldat dans le camp d\'un adversaire.'),
+  Mission('Fais ramasser une caisse à 2 soldats différents.'),
+  Mission('Élimine un sniper ennemi.'),
+  Mission('Élimine un soldat ennemi avec ton éclaireur.'),
+  Mission('Passe un tour de table entier sans perdre un seul soldat.'),
+  Mission('Place ton sniper en hauteur, avec un ennemi à portée.'),
+  Mission('Entoure un ennemi avec 3 de tes soldats.'),
+  Mission('Sauve un soldat éliminé, avec le médecin ou une trousse.'),
+  Mission('Traverse la table en voiture, d\'un bord à l\'autre.', vehicule: true),
+  Mission('Remplis un véhicule : toutes les places prises.', vehicule: true),
+  Mission('Fonce sur un ennemi avec un véhicule.', vehicule: true),
+  Mission('Cache un soldat derrière un véhicule pendant tout un tour adverse.', vehicule: true),
+];
+
 typedef Json = Map<String, dynamic>;
 
 class Reglages {
@@ -150,6 +178,7 @@ class Reglages {
     this.cmParPoint = 10,
     this.adrenalinePermanente = false,
     this.avecCartes = true,
+    this.avecMissions = true,
     this.enEquipes = false,
   });
 
@@ -161,6 +190,7 @@ class Reglages {
   int cmParPoint;
   bool adrenalinePermanente;
   bool avecCartes;
+  bool avecMissions;
   bool enEquipes;
 
   Json toJson() => {
@@ -170,6 +200,7 @@ class Reglages {
     'cm': cmParPoint,
     'adrenaline': adrenalinePermanente,
     'cartes': avecCartes,
+    'missions': avecMissions,
     'equipes': enEquipes,
   };
 
@@ -180,6 +211,7 @@ class Reglages {
     cmParPoint: j['cm'] as int,
     adrenalinePermanente: j['adrenaline'] as bool,
     avecCartes: j['cartes'] as bool,
+    avecMissions: j['missions'] as bool? ?? true,
     enEquipes: j['equipes'] as bool,
   );
 }
@@ -253,6 +285,9 @@ class Joueur {
     List<Carte>? main,
     this.radioBrouillee = false,
     this.toursZone = 0,
+    this.mission,
+    this.missionsReussies = 0,
+    this.missionChangee = false,
   }) : main = main ?? [];
 
   final int index;
@@ -263,6 +298,13 @@ class Joueur {
   bool radioBrouillee;
   int toursZone;
 
+  /// Numéro de la mission secrète en cours dans [missions].
+  int? mission;
+  int missionsReussies;
+
+  /// Une seule mission échangée par tour, sinon on choisirait la plus facile.
+  bool missionChangee;
+
   Json toJson() => {
     'index': index,
     'nom': nom,
@@ -271,6 +313,9 @@ class Joueur {
     'main': [for (final c in main) c.name],
     'radio': radioBrouillee,
     'zone': toursZone,
+    'mission': mission,
+    'missionsReussies': missionsReussies,
+    'missionChangee': missionChangee,
   };
 
   factory Joueur.fromJson(Json j) => Joueur(
@@ -281,6 +326,9 @@ class Joueur {
     main: [for (final c in j['main'] as List) Carte.values.byName(c as String)],
     radioBrouillee: j['radio'] as bool,
     toursZone: j['zone'] as int,
+    mission: j['mission'] as int?,
+    missionsReussies: j['missionsReussies'] as int? ?? 0,
+    missionChangee: j['missionChangee'] as bool? ?? false,
   );
 }
 
@@ -295,6 +343,9 @@ class Soldat {
   final int numero;
   String? surnom;
   bool vivant = true;
+
+  /// Étoiles gagnées avant cette partie (voir la caserne).
+  int etoiles = 0;
   Bonus? bonus;
 
   String get nom => surnom ?? classe.nom;
@@ -306,6 +357,7 @@ class Soldat {
     'numero': numero,
     'surnom': surnom,
     'vivant': vivant,
+    'etoiles': etoiles,
     'bonus': bonus?.name,
   };
 
@@ -317,6 +369,7 @@ class Soldat {
           numero: j['numero'] as int,
         )
         ..surnom = j['surnom'] as String?
+        ..etoiles = j['etoiles'] as int? ?? 0
         ..vivant = j['vivant'] as bool
         ..bonus = j['bonus'] == null ? null : Bonus.values.byName(j['bonus'] as String);
 }

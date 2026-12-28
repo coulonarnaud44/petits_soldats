@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../theme.dart';
 import 'communs.dart';
 import 'figurine.dart';
+import 'insigne.dart';
 
 /// Une valeur avec son icône (« 40 cm » de déplacement, par exemple).
 class Mesure extends StatelessWidget {
@@ -76,6 +78,7 @@ class TuileSoldat extends StatelessWidget {
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                             ),
                           ),
+                          Insigne(Grade.pour(s.etoiles), taille: 16),
                           if (s.bonus != null)
                             Icon(iconeBonus(s.bonus!), size: 18, color: Teintes.action),
                         ],

@@ -1,25 +1,65 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../composants/animations.dart';
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
+import '../composants/insigne.dart';
 import '../composants/tuiles.dart';
+import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../logique/session.dart';
+import '../logique/sons.dart';
 import '../theme.dart';
 import 'feuilles.dart';
 import 'preparation.dart';
 import 'regles.dart';
 
-enum _Menu { regles, de, journal }
+enum _Menu { regles, de, journal, son }
 
 /// Partie en cours. Le contenu dépend de l'état : passage du téléphone, frappe
 /// ou explosion à régler, tour normal, fin de partie.
-class EcranJeu extends StatelessWidget {
+class EcranJeu extends StatefulWidget {
   const EcranJeu({super.key, required this.session});
   final Session session;
+
+  @override
+  State<EcranJeu> createState() => _EcranJeuState();
+}
+
+class _EcranJeuState extends State<EcranJeu> {
+  static const _ecran = MethodChannel('petits_soldats/ecran');
+
+  /// Parties affichées : pendant une revanche, la nouvelle s'ouvre avant que
+  /// l'ancienne se ferme.
+  static int _ouvertes = 0;
+
+  Session get session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    _ouvertes++;
+    _garderAllume();
+  }
+
+  @override
+  void dispose() {
+    _ouvertes--;
+    _garderAllume();
+    super.dispose();
+  }
+
+  Future<void> _garderAllume() async {
+    try {
+      await _ecran.invokeMethod<void>('garderAllume', _ouvertes > 0);
+    } on MissingPluginException {
+      // Hors Android (tests) : rien à faire
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -49,10 +89,14 @@ class EcranJeu extends StatelessWidget {
             PopupMenuButton<_Menu>(
               tooltip: 'Menu',
               onSelected: (m) => _menu(context, m),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: _Menu.regles, child: Text('Règles du jeu')),
-                PopupMenuItem(value: _Menu.de, child: Text('Lancer un dé')),
-                PopupMenuItem(value: _Menu.journal, child: Text('Journal de bataille')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: _Menu.regles, child: Text('Règles du jeu')),
+                const PopupMenuItem(value: _Menu.de, child: Text('Lancer un dé')),
+                const PopupMenuItem(value: _Menu.journal, child: Text('Journal de bataille')),
+                PopupMenuItem(
+                  value: _Menu.son,
+                  child: Text(Sons.actifs.value ? 'Couper le son' : 'Remettre le son'),
+                ),
               ],
             ),
           ],
@@ -93,6 +137,8 @@ class EcranJeu extends StatelessWidget {
 
   void _menu(BuildContext context, _Menu m) {
     switch (m) {
+      case _Menu.son:
+        Sons.basculer();
       case _Menu.regles:
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EcranRegles()));
       case _Menu.de:
@@ -148,6 +194,7 @@ class _DialogueDeState extends State<_DialogueDe> {
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
       FilledButton(
         onPressed: () => setState(() {
+          Sons.jouer(Son.de);
           _valeur = Random().nextInt(6) + 1;
           _lancers++;
         }),
@@ -170,12 +217,16 @@ class _Passage extends StatefulWidget {
 class _PassageState extends State<_Passage> {
   bool _deLance = false;
 
+  /// Le résultat n'apparaît que lorsque le dé s'arrête.
+  bool _deArrete = false;
+
   @override
   Widget build(BuildContext context) {
     final p = widget.session.partie;
     final j = p.joueurActif;
     final carte = p.cartePiochee;
     final de = p.deCarte;
+    final montre = de == null || _deArrete;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -184,7 +235,16 @@ class _PassageState extends State<_Passage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Figurine(classe: Classe.assaut, couleur: couleurArmee(j.couleur), taille: 120),
+              // Garde la fiche à pleine largeur pendant que le dé roule
+              const SizedBox(width: double.infinity),
+              Rebond(
+                sauts: 2,
+                child: Figurine(
+                  classe: Classe.assaut,
+                  couleur: couleurArmee(j.couleur),
+                  taille: _deLance ? 80 : 120,
+                ),
+              ),
               const SizedBox(height: 8),
               Text('À toi, ${j.nom} !', textAlign: TextAlign.center, style: styleTitre(30)),
               if (p.frappesATraiter > 0) ...[
@@ -222,28 +282,27 @@ class _PassageState extends State<_Passage> {
                 GrosBouton(
                   'Lancer le dé',
                   icone: Icons.casino,
-                  onPressed: () => setState(() => _deLance = true),
+                  onPressed: () => setState(() {
+                    Sons.jouer(Son.de);
+                    _deLance = true;
+                  }),
                 ),
               ] else ...[
                 if (de != null) ...[
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 700),
-                    curve: Curves.easeOut,
-                    // Le dé défile, puis s'arrête sur la valeur tirée
-                    builder: (_, v, _) => Text(
-                      '${v < 1 ? (v * 57).floor() % 20 + 1 : de}',
-                      style: styleTitre(
-                        64,
-                        v == 1 && de > seuilDeCarte ? Teintes.action : Teintes.encre,
-                      ),
-                    ),
+                  DeVingt(
+                    valeur: de,
+                    gagne: carte != null,
+                    onFini: () {
+                      if (carte != null) Sons.jouer(Son.carte);
+                      setState(() => _deArrete = true);
+                    },
                   ),
-                  if (carte == null)
+                  const SizedBox(height: 10),
+                  if (montre && carte == null)
                     const Text('Pas de carte cette fois.', style: TextStyle(fontSize: 17)),
                   const SizedBox(height: 14),
                 ],
-                if (carte != null) ...[
+                if (montre && carte != null) ...[
                   TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.6, end: 1),
                     duration: const Duration(milliseconds: 280),
@@ -265,11 +324,12 @@ class _PassageState extends State<_Passage> {
                   ),
                   const SizedBox(height: 18),
                 ],
-                GrosBouton(
-                  'C\'est parti',
-                  icone: Icons.play_arrow,
-                  onPressed: () => widget.session.agir((p) => p.prendreLaMain()),
-                ),
+                if (montre)
+                  GrosBouton(
+                    'C\'est parti',
+                    icone: Icons.play_arrow,
+                    onPressed: () => widget.session.agir((p) => p.prendreLaMain()),
+                  ),
               ],
             ],
           ),
@@ -312,7 +372,14 @@ class _DesignationState extends State<_Designation> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.titre, style: styleTitre(30, Teintes.danger)),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.elasticOut,
+                    builder: (_, v, w) =>
+                        Transform.scale(scale: v, alignment: Alignment.centerLeft, child: w),
+                    child: Text(widget.titre, style: styleTitre(34, Teintes.danger)),
+                  ),
                   const SizedBox(height: 6),
                   Text(widget.texte, style: const TextStyle(fontSize: 16, height: 1.35)),
                   ChoixParArmee(
@@ -389,6 +456,16 @@ class _Tour extends StatelessWidget {
                       ? 'Frappe annoncée par ${p.joueurs[e.auteur].nom} : sors de la zone !'
                       : 'Fumigène : pas de tir à travers le nuage.',
                 ),
+              if (j.mission != null) ...[
+                const SizedBox(height: 10),
+                GrosBouton(
+                  'Ma mission secrète'
+                  '${j.missionsReussies == 0 ? '' : ' (déjà ${j.missionsReussies} !)'}',
+                  icone: Icons.lock,
+                  couleur: Teintes.relief,
+                  onPressed: () => ouvrirFeuille<void>(context, FeuilleMission(session: session)),
+                ),
+              ],
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, c) {
@@ -607,6 +684,27 @@ class _Fin extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = partie;
     final gagnants = p.joueurs.where((j) => j.equipe == p.gagnant).toList();
+    final promus = [
+      for (final s in p.soldats)
+        if (Grade.pour(s.etoiles + p.etoilesGagnees(s)) != Grade.pour(s.etoiles)) s,
+    ];
+    return Stack(
+      children: [
+        _bilan(context, p, gagnants, promus),
+        Positioned.fill(
+          child: Confettis(
+            couleurs: [
+              for (final j in gagnants) couleurArmee(j.couleur),
+              Teintes.carton,
+              Teintes.action,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _bilan(BuildContext context, Partie p, List<Joueur> gagnants, List<Soldat> promus) {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -621,11 +719,14 @@ class _Fin extends StatelessWidget {
                     children: [
                       for (final j in gagnants.isEmpty ? p.joueurs : gagnants)
                         Flexible(
-                          child: FittedBox(
-                            child: Figurine(
-                              classe: Classe.assaut,
-                              couleur: couleurArmee(j.couleur),
-                              taille: 120,
+                          child: Rebond(
+                            sauts: 5,
+                            child: FittedBox(
+                              child: Figurine(
+                                classe: Classe.assaut,
+                                couleur: couleurArmee(j.couleur),
+                                taille: 120,
+                              ),
                             ),
                           ),
                         ),
@@ -660,6 +761,16 @@ class _Fin extends StatelessWidget {
                         ],
                       ),
                     ),
+                  if (promus.isNotEmpty) ...[
+                    const Divider(height: 32),
+                    Text('Montée en grade', style: styleTitre(20)),
+                    for (final s in promus.take(_promusMax)) _promotion(p, s),
+                    if (promus.length > _promusMax)
+                      Text(
+                        'et ${promus.length - _promusMax} de plus dans la caserne',
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -667,9 +778,8 @@ class _Fin extends StatelessWidget {
             GrosBouton(
               'Revanche',
               icone: Icons.replay,
-              onPressed: () => Navigator.of(
-                context,
-              ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const EcranPreparation())),
+              // Mêmes joueurs, mêmes escouades : on rejoue tout de suite
+              onPressed: () => _revanche(context),
             ),
             const SizedBox(height: 10),
             GrosBouton(
@@ -679,6 +789,44 @@ class _Fin extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static const _promusMax = 6;
+
+  Future<void> _revanche(BuildContext context) async {
+    final config = await Stockage.lireConfig();
+    if (!context.mounted) return;
+    if (config == null) {
+      await Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const EcranPreparation()));
+    } else {
+      await demarrerPartie(context, config.$1, config.$2);
+    }
+  }
+
+  Widget _promotion(Partie p, Soldat s) {
+    final grade = Grade.pour(s.etoiles + p.etoilesGagnees(s));
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Figurine(
+            classe: s.classe,
+            couleur: couleurArmee(p.joueurs[s.joueur].couleur),
+            taille: 40,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${s.numero}. ${s.surnom ?? s.classe.court} devient ${grade.nom.toLowerCase()}',
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+          Insigne(grade, taille: 26),
+        ],
       ),
     );
   }

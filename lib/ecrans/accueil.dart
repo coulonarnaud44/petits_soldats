@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../composants/animations.dart';
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../logique/session.dart';
+import '../logique/sons.dart';
 import '../theme.dart';
+import 'caserne.dart';
 import 'jeu.dart';
 import 'preparation.dart';
 import 'regles.dart';
@@ -21,6 +24,8 @@ class EcranAccueil extends StatefulWidget {
 }
 
 class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
+  static const _bruits = [Son.carte, Son.touche, Son.explosion, Son.frappe, Son.retour];
+
   Partie? _enCours;
 
   @override
@@ -76,17 +81,31 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: c.maxHeight),
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Column(
                         children: [
-                          const SizedBox(height: 16),
-                          Text(
-                            'Petits\nSoldats',
-                            textAlign: TextAlign.center,
-                            style: styleTitre(54, Teintes.carton),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: Sons.actifs,
+                              builder: (_, actifs, _) => IconButton(
+                                tooltip: actifs ? 'Couper le son' : 'Remettre le son',
+                                color: Teintes.carton,
+                                iconSize: 28,
+                                icon: Icon(actifs ? Icons.volume_up : Icons.volume_off),
+                                onPressed: Sons.basculer,
+                              ),
+                            ),
+                          ),
+                          FittedBox(
+                            child: Text(
+                              'Petits\nSoldats',
+                              textAlign: TextAlign.center,
+                              style: styleTitre(54, Teintes.carton),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           const Text(
@@ -102,7 +121,16 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               for (final (i, classe) in Classe.values.indexed)
-                                Figurine(classe: classe, couleur: couleurArmee(i), taille: 88),
+                                Rebond(
+                                  auDepart: false,
+                                  // Chaque figurine a son bruit quand on la touche
+                                  onTap: () => Sons.jouer(_bruits[i]),
+                                  child: Figurine(
+                                    classe: classe,
+                                    couleur: couleurArmee(i),
+                                    taille: 88,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -122,6 +150,13 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
                             icone: Icons.add,
                             couleur: p == null ? Teintes.action : Teintes.carton,
                             onPressed: _nouvelle,
+                          ),
+                          const SizedBox(height: 12),
+                          GrosBouton(
+                            'La caserne',
+                            icone: Icons.military_tech,
+                            couleur: Teintes.carton,
+                            onPressed: () => _ouvrir(const EcranCaserne()),
                           ),
                           const SizedBox(height: 12),
                           GrosBouton(

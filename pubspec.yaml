@@ -1,12 +1,13 @@
 name: petits_soldats
 description: "Compagnon du jeu de figurines Petits Soldats & Véhicules."
 publish_to: 'none'
-version: 1.1.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.10.4
 
 dependencies:
+  audioplayers: 6.1.0
   flutter:
     sdk: flutter
   shared_preferences: ^2.5.5
@@ -28,6 +29,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/polices/OFL.txt
+    - assets/sons/
   fonts:
     # Police des titres, embarquée pour fonctionner sans Internet (licence OFL)
     - family: BlackOpsOne
