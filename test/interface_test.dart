@@ -90,13 +90,13 @@ void main() {
     await toucher(t, find.text('Suivant'));
     await toucher(t, find.text('Commencer la partie'));
     await photo(t, '06_passage');
-    await toucher(t, find.text('Piocher ma carte'));
+    await toucher(t, find.text('Lancer le dé'));
     await photo(t, '07_carte');
     await toucher(t, find.text('C\'est parti'));
     await photo(t, '08_tour');
     await toucher(t, find.text('Fin du tour'));
     await toucher(t, find.text('Oui'));
-    expect(find.text('Piocher ma carte'), findsOneWidget);
+    expect(find.text('Lancer le dé'), findsOneWidget);
 
     await t.pageBack();
     await t.pumpAndSettle();
@@ -104,6 +104,23 @@ void main() {
     expect(p.passage, isTrue);
     await toucher(t, find.textContaining('Reprendre'));
     expect(find.text('À toi, ${p.joueurActif.nom} !'), findsOneWidget);
+  });
+
+  testWidgets('dé du début de tour : carte au-dessus de 15, sinon rien', (t) async {
+    for (final gagne in [true, false]) {
+      await ouvrirPartie(t, avant: (p) {
+        while ((p.deCarte! > 15) != gagne) {
+          p.finirTour();
+        }
+        p.passage = true;
+      });
+      expect(find.text('Pas de carte cette fois.'), findsNothing);
+      await toucher(t, find.text('Lancer le dé'));
+      await photo(t, gagne ? '09_de_gagne' : '09_de_perdu');
+      expect(find.text('Pas de carte cette fois.'), gagne ? findsNothing : findsOneWidget);
+      expect(find.text('C\'est parti'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('soldat : tir, annonce, annulation', (t) async {

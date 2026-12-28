@@ -291,7 +291,7 @@ class _EcranPreparationState extends State<EcranPreparation> {
                 _reglages.cmParPoint, 5, 30, 5, ' cm', (v) => _reglages.cmParPoint = v),
             SwitchListTile(
               title: const Text('Cartes événements', style: _libelle),
-              subtitle: const Text('Une carte piochée à chaque tour', style: _detail),
+              subtitle: const Text('Dé 20 à chaque tour : une carte si plus de $seuilDeCarte', style: _detail),
               value: _reglages.avecCartes,
               onChanged: (v) => setState(() => _reglages.avecCartes = v),
             ),

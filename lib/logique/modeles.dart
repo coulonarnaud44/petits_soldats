@@ -82,6 +82,9 @@ enum ModeVictoire {
   final String detail;
 }
 
+/// Au début du tour, on pioche une carte si le dé 20 dépasse cette valeur.
+const int seuilDeCarte = 15;
+
 typedef Json = Map<String, dynamic>;
 
 class Reglages {

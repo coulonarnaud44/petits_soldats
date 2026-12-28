@@ -79,6 +79,10 @@ class Partie {
   bool passage = true;
   Carte? cartePiochee;
 
+  /// Dé 20 du début de tour, `null` si on joue sans cartes. Il est tiré ici et
+  /// enregistré : annuler ou relancer l'appli ne permet pas de le rejouer.
+  int? deCarte;
+
   /// Frappes qui tombent maintenant et véhicules qui viennent d'exploser : les
   /// joueurs doivent désigner les soldats touchés avant de continuer.
   int frappesATraiter = 0;
@@ -371,7 +375,8 @@ class Partie {
     }
     passage = true;
     cartePiochee = null;
-    if (reglages.avecCartes) {
+    deCarte = reglages.avecCartes ? hasard.nextInt(20) + 1 : null;
+    if ((deCarte ?? 0) > seuilDeCarte) {
       if (pioche.isEmpty) {
         pioche.addAll([for (final c in Carte.values) ...List.filled(4, c)]);
         pioche.shuffle(hasard);
@@ -442,6 +447,7 @@ class Partie {
         'tour': tour,
         'passage': passage,
         'cartePiochee': cartePiochee?.name,
+        'deCarte': deCarte,
         'frappes': frappesATraiter,
         'explosions': explosionsATraiter,
         'terminee': terminee,
@@ -469,6 +475,7 @@ class Partie {
       ..tour = j['tour'] as int
       ..passage = j['passage'] as bool
       ..cartePiochee = carte == null ? null : Carte.values.byName(carte)
+      ..deCarte = j['deCarte'] as int?
       ..frappesATraiter = j['frappes'] as int
       ..terminee = j['terminee'] as bool
       ..gagnant = j['gagnant'] as int?

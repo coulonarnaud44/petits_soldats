@@ -202,6 +202,27 @@ void main() {
     expect(cible.vivant, isFalse);
   });
 
+  test('dé 20 : une carte seulement au-dessus de 15, environ 1 tour sur 4', () {
+    final p = creer();
+    final alea = Random(3);
+    final vus = <int>{};
+    var cartes = 0;
+    for (var i = 0; i < 2000; i++) {
+      final suivant = p.joueurs[1 - p.actif];
+      final avant = suivant.main.length;
+      p.finirTour(hasard: alea);
+      vus.add(p.deCarte!);
+      expect(p.cartePiochee != null, p.deCarte! > 15);
+      expect(suivant.main.length - avant, p.deCarte! > 15 ? 1 : 0);
+      if (p.cartePiochee != null) cartes++;
+    }
+    expect(vus.length, 20);
+    expect(cartes, inInclusiveRange(400, 600));
+    final sans = creer(reglages: Reglages(avecCartes: false));
+    expect(sans.deCarte, isNull);
+    expect(sans.cartePiochee, isNull);
+  });
+
   test('adrénaline : un tour, ou permanente selon le réglage', () {
     for (final permanente in [true, false]) {
       final p = creer(reglages: Reglages(adrenalinePermanente: permanente));

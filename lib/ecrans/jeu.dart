@@ -163,13 +163,14 @@ class _Passage extends StatefulWidget {
 }
 
 class _PassageState extends State<_Passage> {
-  bool _carteVue = false;
+  bool _deLance = false;
 
   @override
   Widget build(BuildContext context) {
     final p = widget.session.partie;
     final j = p.joueurActif;
     final carte = p.cartePiochee;
+    final de = p.deCarte;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -194,10 +195,26 @@ class _PassageState extends State<_Passage> {
                       fontSize: 16, color: Teintes.danger, fontWeight: FontWeight.w700)),
             ],
             const SizedBox(height: 18),
-            if (carte != null && !_carteVue)
-              GrosBouton('Piocher ma carte',
-                  icone: Icons.style, onPressed: () => setState(() => _carteVue = true))
-            else ...[
+            if (de != null && !_deLance) ...[
+              const Text('Plus de $seuilDeCarte au dé 20 : tu gagnes une carte.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
+              const SizedBox(height: 12),
+              GrosBouton('Lancer le dé',
+                  icone: Icons.casino, onPressed: () => setState(() => _deLance = true)),
+            ] else ...[
+              if (de != null) ...[
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeOut,
+                  // Le dé défile, puis s'arrête sur la valeur tirée
+                  builder: (_, v, _) => Text('${v < 1 ? (v * 57).floor() % 20 + 1 : de}',
+                      style: styleTitre(64, v == 1 && de > seuilDeCarte ? Teintes.action : Teintes.encre)),
+                ),
+                if (carte == null)
+                  const Text('Pas de carte cette fois.', style: TextStyle(fontSize: 17)),
+                const SizedBox(height: 14),
+              ],
               if (carte != null) ...[
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.6, end: 1),

@@ -15,7 +15,7 @@ class EcranRegles extends StatelessWidget {
         body: FondCarte(
           child: ListView(padding: const EdgeInsets.all(12), children: [
             _section('Ton tour', const [
-              _Point('1', 'Pioche une carte. Joue-la quand tu veux, même plus tard.'),
+              _Point('1', 'Lance le dé 20 : si tu fais plus de $seuilDeCarte, pioche une carte. Joue-la quand tu veux, même plus tard.'),
               _Point('2', 'Chaque soldat peut se déplacer une fois et tirer une fois.'),
               _Point('3', 'Chaque véhicule peut rouler une fois.'),
               _Point('4', 'Mesure sur la table : l\'appli affiche les distances en centimètres.'),
