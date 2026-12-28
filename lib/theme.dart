@@ -52,10 +52,7 @@ ThemeData creerTheme() {
       backgroundColor: Teintes.carton,
       showDragHandle: true,
     ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: Teintes.carton,
-      titleTextStyle: styleTitre(20),
-    ),
+    dialogTheme: DialogThemeData(backgroundColor: Teintes.carton, titleTextStyle: styleTitre(20)),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: Teintes.tableSombre,
       behavior: SnackBarBehavior.floating,

@@ -7,8 +7,9 @@ import 'theme.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-        ['Black Ops One'], await rootBundle.loadString('assets/polices/OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Black Ops One',
+    ], await rootBundle.loadString('assets/polices/OFL.txt'));
   });
   runApp(const PetitsSoldats());
 }
@@ -18,10 +19,10 @@ class PetitsSoldats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Petits Soldats',
-        debugShowCheckedModeBanner: false,
-        theme: creerTheme(),
-        navigatorObservers: [suiviEcrans],
-        home: const EcranAccueil(),
-      );
+    title: 'Petits Soldats',
+    debugShowCheckedModeBanner: false,
+    theme: creerTheme(),
+    navigatorObservers: [suiviEcrans],
+    home: const EcranAccueil(),
+  );
 }

@@ -54,8 +54,12 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
 
   Future<void> _nouvelle() async {
     if (_enCours != null &&
-        !await confirmer(context, 'Nouvelle partie ?',
-            'La partie en cours sera remplacée quand la nouvelle commencera.', 'Continuer')) {
+        !await confirmer(
+          context,
+          'Nouvelle partie ?',
+          'La partie en cours sera remplacée quand la nouvelle commencera.',
+          'Continuer',
+        )) {
       return;
     }
     if (mounted) await _ouvrir(const EcranPreparation());
@@ -73,42 +77,63 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
                 constraints: BoxConstraints(minHeight: c.maxHeight),
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Column(children: [
-                      const SizedBox(height: 16),
-                      Text('Petits\nSoldats',
-                          textAlign: TextAlign.center, style: styleTitre(54, Teintes.carton)),
-                      const SizedBox(height: 8),
-                      const Text('& véhicules',
-                          style: TextStyle(color: Teintes.cartonSombre, fontSize: 20)),
-                    ]),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: FittedBox(
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          for (final (i, classe) in Classe.values.indexed)
-                            Figurine(classe: classe, couleur: couleurArmee(i), taille: 88),
-                        ]),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        children: [
+                          const SizedBox(height: 16),
+                          Text(
+                            'Petits\nSoldats',
+                            textAlign: TextAlign.center,
+                            style: styleTitre(54, Teintes.carton),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '& véhicules',
+                            style: TextStyle(color: Teintes.cartonSombre, fontSize: 20),
+                          ),
+                        ],
                       ),
-                    ),
-                    Column(children: [
-                      if (p != null) ...[
-                        GrosBouton('Reprendre : tour ${p.tour}, à ${p.joueurActif.nom}',
-                            icone: Icons.play_arrow,
-                            onPressed: () => _ouvrir(EcranJeu(session: Session(p)))),
-                        const SizedBox(height: 12),
-                      ],
-                      GrosBouton('Nouvelle partie',
-                          icone: Icons.add,
-                          couleur: p == null ? Teintes.action : Teintes.carton,
-                          onPressed: _nouvelle),
-                      const SizedBox(height: 12),
-                      GrosBouton('Règles du jeu',
-                          icone: Icons.menu_book,
-                          couleur: Teintes.carton,
-                          onPressed: () => _ouvrir(const EcranRegles())),
-                    ]),
-                  ]),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: FittedBox(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              for (final (i, classe) in Classe.values.indexed)
+                                Figurine(classe: classe, couleur: couleurArmee(i), taille: 88),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Column(
+                        children: [
+                          if (p != null) ...[
+                            GrosBouton(
+                              'Reprendre : tour ${p.tour}, à ${p.joueurActif.nom}',
+                              icone: Icons.play_arrow,
+                              onPressed: () => _ouvrir(EcranJeu(session: Session(p))),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          GrosBouton(
+                            'Nouvelle partie',
+                            icone: Icons.add,
+                            couleur: p == null ? Teintes.action : Teintes.carton,
+                            onPressed: _nouvelle,
+                          ),
+                          const SizedBox(height: 12),
+                          GrosBouton(
+                            'Règles du jeu',
+                            icone: Icons.menu_book,
+                            couleur: Teintes.carton,
+                            onPressed: () => _ouvrir(const EcranRegles()),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

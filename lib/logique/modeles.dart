@@ -5,21 +5,65 @@
 library;
 
 enum Classe {
-  eclaireur('Éclaireur', 4, 1, 1, 'Commando',
-      'Monte dans une voiture et en descend dans le même tour.', 'figurine qui court, ou avec des jumelles'),
-  assaut('Soldat d\'assaut', 3, 2, 1, 'Polyvalent',
-      '+1 en dégâts s\'il attaque à portée courte (1).', 'pose classique au fusil'),
-  mitrailleur('Mitrailleur', 2, 2, 2, 'Tir de suppression',
-      'Peut diviser ses 2 dégâts sur 2 cibles côte à côte.', 'grosse arme ou bazooka'),
-  sniper('Sniper', 1, 4, 2, 'Tir de précision',
-      'Ne peut pas bouger et tirer dans le même tour.', 'figurine allongée'),
-  medecin('Médecin', 3, 1, 0, 'Soin',
-      'Au lieu de tirer, remet en jeu un soldat éliminé à côté de lui (1 fois par tour).',
-      'sac à dos, ou un bout de scotch blanc');
+  eclaireur(
+    'Éclaireur',
+    4,
+    1,
+    1,
+    'Commando',
+    'Monte dans une voiture et en descend dans le même tour.',
+    'figurine qui court, ou avec des jumelles',
+  ),
+  assaut(
+    'Soldat d\'assaut',
+    3,
+    2,
+    1,
+    'Polyvalent',
+    '+1 en dégâts s\'il attaque à portée courte (1).',
+    'pose classique au fusil',
+  ),
+  mitrailleur(
+    'Mitrailleur',
+    2,
+    2,
+    2,
+    'Tir de suppression',
+    'Peut diviser ses 2 dégâts sur 2 cibles côte à côte.',
+    'grosse arme ou bazooka',
+  ),
+  sniper(
+    'Sniper',
+    1,
+    4,
+    2,
+    'Tir de précision',
+    'Ne peut pas bouger et tirer dans le même tour.',
+    'figurine allongée',
+  ),
+  medecin(
+    'Médecin',
+    3,
+    1,
+    0,
+    'Soin',
+    'Au lieu de tirer, remet en jeu un soldat éliminé à côté de lui (1 fois par tour).',
+    'sac à dos, ou un bout de scotch blanc',
+  );
 
-  const Classe(this.nom, this.deplacement, this.portee, this.degats, this.capacite, this.detail,
-      this.repere);
+  const Classe(
+    this.nom,
+    this.deplacement,
+    this.portee,
+    this.degats,
+    this.capacite,
+    this.detail,
+    this.repere,
+  );
   final String nom;
+
+  /// Nom qui tient sur une petite tuile.
+  String get court => this == assaut ? 'Assaut' : nom;
   final int deplacement;
   final int portee;
   final int degats;
@@ -46,11 +90,16 @@ enum TypeVehicule {
 
 enum Bonus {
   adrenaline('Adrénaline', '+2 en déplacement.'),
-  munitions('Munitions perforantes',
-      'Au prochain tir : dégâts doublés, ou touche une cible derrière un abri.'),
+  munitions(
+    'Munitions perforantes',
+    'Au prochain tir : dégâts doublés, ou touche une cible derrière un abri.',
+  ),
   trousse('Trousse de secours', 'Fait revenir un soldat éliminé sur le plateau.'),
   gilet('Gilet pare-balles', 'Annule la prochaine mort du soldat.'),
   lunette('Lunette de visée', '+2 en portée de tir pour le reste de la partie.');
+
+  /// « Munitions », « Gilet »...
+  String get court => nom.split(' ').first;
 
   const Bonus(this.nom, this.detail);
   final String nom;
@@ -58,12 +107,18 @@ enum Bonus {
 }
 
 enum Carte {
-  frappe('Frappe aérienne',
-      'Choisis une zone grande comme une main. Au tour suivant, tous les soldats encore dedans sont éliminés.'),
-  fumigene('Fumigène',
-      'Pose un bout de coton sur le terrain. Personne ne peut tirer à travers pendant 1 tour.'),
-  embuscade('Embuscade',
-      'Pendant le tour d\'un adversaire : ton soldat caché derrière un décor tire en premier sur l\'ennemi qui s\'approche.'),
+  frappe(
+    'Frappe aérienne',
+    'Choisis une zone grande comme une main. Au tour suivant, tous les soldats encore dedans sont éliminés.',
+  ),
+  fumigene(
+    'Fumigène',
+    'Pose un bout de coton sur le terrain. Personne ne peut tirer à travers pendant 1 tour.',
+  ),
+  embuscade(
+    'Embuscade',
+    'Pendant le tour d\'un adversaire : ton soldat caché derrière un décor tire en premier sur l\'ennemi qui s\'approche.',
+  ),
   radio('Radio brouillée', 'Bloque les véhicules d\'un adversaire pendant 1 tour.');
 
   const Carte(this.nom, this.detail);
@@ -109,24 +164,24 @@ class Reglages {
   bool enEquipes;
 
   Json toJson() => {
-        'mode': mode.name,
-        'toursZone': toursZone,
-        'toursMax': toursMax,
-        'cm': cmParPoint,
-        'adrenaline': adrenalinePermanente,
-        'cartes': avecCartes,
-        'equipes': enEquipes,
-      };
+    'mode': mode.name,
+    'toursZone': toursZone,
+    'toursMax': toursMax,
+    'cm': cmParPoint,
+    'adrenaline': adrenalinePermanente,
+    'cartes': avecCartes,
+    'equipes': enEquipes,
+  };
 
   factory Reglages.fromJson(Json j) => Reglages(
-        mode: ModeVictoire.values.byName(j['mode'] as String),
-        toursZone: j['toursZone'] as int,
-        toursMax: j['toursMax'] as int,
-        cmParPoint: j['cm'] as int,
-        adrenalinePermanente: j['adrenaline'] as bool,
-        avecCartes: j['cartes'] as bool,
-        enEquipes: j['equipes'] as bool,
-      );
+    mode: ModeVictoire.values.byName(j['mode'] as String),
+    toursZone: j['toursZone'] as int,
+    toursMax: j['toursMax'] as int,
+    cmParPoint: j['cm'] as int,
+    adrenalinePermanente: j['adrenaline'] as bool,
+    avecCartes: j['cartes'] as bool,
+    enEquipes: j['equipes'] as bool,
+  );
 }
 
 /// Ce qu'un joueur choisit avant la partie.
@@ -137,9 +192,9 @@ class ConfigJoueur {
     required this.equipe,
     Map<Classe, int>? soldats,
     Map<TypeVehicule, int>? vehicules,
-  })  : soldats = soldats ?? {for (final c in Classe.values) c: c == Classe.assaut ? 2 : 1},
-        vehicules = vehicules ??
-            {for (final t in TypeVehicule.values) t: t == TypeVehicule.voiture ? 1 : 0};
+  }) : soldats = soldats ?? {for (final c in Classe.values) c: c == Classe.assaut ? 2 : 1},
+       vehicules =
+           vehicules ?? {for (final t in TypeVehicule.values) t: t == TypeVehicule.voiture ? 1 : 0};
 
   static const int soldatsMin = 6;
   static const int soldatsMax = 8;
@@ -159,7 +214,9 @@ class ConfigJoueur {
   String? get erreur {
     if (totalSoldats < soldatsMin) return 'Il faut au moins $soldatsMin soldats.';
     if (totalSoldats > soldatsMax) return 'Pas plus de $soldatsMax soldats.';
-    if (soldats[Classe.assaut]! < assautMin) return 'Il faut au moins $assautMin soldats d\'assaut.';
+    if (soldats[Classe.assaut]! < assautMin) {
+      return 'Il faut au moins $assautMin soldats d\'assaut.';
+    }
     return null;
   }
 
@@ -169,22 +226,22 @@ class ConfigJoueur {
       : null;
 
   Json toJson() => {
-        'nom': nom,
-        'couleur': couleur,
-        'equipe': equipe,
-        'soldats': {for (final e in soldats.entries) e.key.name: e.value},
-        'vehicules': {for (final e in vehicules.entries) e.key.name: e.value},
-      };
+    'nom': nom,
+    'couleur': couleur,
+    'equipe': equipe,
+    'soldats': {for (final e in soldats.entries) e.key.name: e.value},
+    'vehicules': {for (final e in vehicules.entries) e.key.name: e.value},
+  };
 
   factory ConfigJoueur.fromJson(Json j) => ConfigJoueur(
-        nom: j['nom'] as String,
-        couleur: j['couleur'] as int,
-        equipe: j['equipe'] as int,
-        soldats: {for (final c in Classe.values) c: (j['soldats'] as Json)[c.name] as int? ?? 0},
-        vehicules: {
-          for (final t in TypeVehicule.values) t: (j['vehicules'] as Json)[t.name] as int? ?? 0
-        },
-      );
+    nom: j['nom'] as String,
+    couleur: j['couleur'] as int,
+    equipe: j['equipe'] as int,
+    soldats: {for (final c in Classe.values) c: (j['soldats'] as Json)[c.name] as int? ?? 0},
+    vehicules: {
+      for (final t in TypeVehicule.values) t: (j['vehicules'] as Json)[t.name] as int? ?? 0,
+    },
+  );
 }
 
 class Joueur {
@@ -207,24 +264,24 @@ class Joueur {
   int toursZone;
 
   Json toJson() => {
-        'index': index,
-        'nom': nom,
-        'couleur': couleur,
-        'equipe': equipe,
-        'main': [for (final c in main) c.name],
-        'radio': radioBrouillee,
-        'zone': toursZone,
-      };
+    'index': index,
+    'nom': nom,
+    'couleur': couleur,
+    'equipe': equipe,
+    'main': [for (final c in main) c.name],
+    'radio': radioBrouillee,
+    'zone': toursZone,
+  };
 
   factory Joueur.fromJson(Json j) => Joueur(
-        index: j['index'] as int,
-        nom: j['nom'] as String,
-        couleur: j['couleur'] as int,
-        equipe: j['equipe'] as int,
-        main: [for (final c in j['main'] as List) Carte.values.byName(c as String)],
-        radioBrouillee: j['radio'] as bool,
-        toursZone: j['zone'] as int,
-      );
+    index: j['index'] as int,
+    nom: j['nom'] as String,
+    couleur: j['couleur'] as int,
+    equipe: j['equipe'] as int,
+    main: [for (final c in j['main'] as List) Carte.values.byName(c as String)],
+    radioBrouillee: j['radio'] as bool,
+    toursZone: j['zone'] as int,
+  );
 }
 
 class Soldat {
@@ -239,61 +296,29 @@ class Soldat {
   String? surnom;
   bool vivant = true;
   Bonus? bonus;
-  bool enHauteur = false;
-  int? vehicule;
-
-  /// Équipe dont ce soldat porte le drapeau.
-  int? drapeau;
-  bool aBouge = false;
-  bool aTire = false;
-  bool aSoigne = false;
-  bool estMonte = false;
-  bool estDescendu = false;
-  int eliminations = 0;
 
   String get nom => surnom ?? classe.nom;
 
-  void nouveauTour() {
-    aBouge = aTire = aSoigne = estMonte = estDescendu = false;
-  }
-
   Json toJson() => {
-        'id': id,
-        'joueur': joueur,
-        'classe': classe.name,
-        'numero': numero,
-        'surnom': surnom,
-        'vivant': vivant,
-        'bonus': bonus?.name,
-        'hauteur': enHauteur,
-        'vehicule': vehicule,
-        'drapeau': drapeau,
-        'bouge': aBouge,
-        'tire': aTire,
-        'soigne': aSoigne,
-        'monte': estMonte,
-        'descendu': estDescendu,
-        'eliminations': eliminations,
-      };
+    'id': id,
+    'joueur': joueur,
+    'classe': classe.name,
+    'numero': numero,
+    'surnom': surnom,
+    'vivant': vivant,
+    'bonus': bonus?.name,
+  };
 
-  factory Soldat.fromJson(Json j) => Soldat(
-        id: j['id'] as int,
-        joueur: j['joueur'] as int,
-        classe: Classe.values.byName(j['classe'] as String),
-        numero: j['numero'] as int,
-      )
+  factory Soldat.fromJson(Json j) =>
+      Soldat(
+          id: j['id'] as int,
+          joueur: j['joueur'] as int,
+          classe: Classe.values.byName(j['classe'] as String),
+          numero: j['numero'] as int,
+        )
         ..surnom = j['surnom'] as String?
         ..vivant = j['vivant'] as bool
-        ..bonus = j['bonus'] == null ? null : Bonus.values.byName(j['bonus'] as String)
-        ..enHauteur = j['hauteur'] as bool
-        ..vehicule = j['vehicule'] as int?
-        ..drapeau = j['drapeau'] as int?
-        ..aBouge = j['bouge'] as bool
-        ..aTire = j['tire'] as bool
-        ..aSoigne = j['soigne'] as bool
-        ..estMonte = j['monte'] as bool
-        ..estDescendu = j['descendu'] as bool
-        ..eliminations = j['eliminations'] as int;
+        ..bonus = j['bonus'] == null ? null : Bonus.values.byName(j['bonus'] as String);
 }
 
 class Vehicule {
@@ -303,43 +328,17 @@ class Vehicule {
   final int joueur;
   final TypeVehicule type;
   int resistance;
-  bool aBouge = false;
-  bool aFonce = false;
-
-  /// Malus de choc valable pendant ce tour, et celui préparé pour le suivant.
-  bool choc = false;
-  bool chocAVenir = false;
 
   bool get detruit => resistance <= 0;
-  int get deplacement => type.deplacement - (choc ? 1 : 0);
 
-  void nouveauTour() {
-    aBouge = aFonce = false;
-    choc = chocAVenir;
-    chocAVenir = false;
-  }
-
-  Json toJson() => {
-        'id': id,
-        'joueur': joueur,
-        'type': type.name,
-        'resistance': resistance,
-        'bouge': aBouge,
-        'fonce': aFonce,
-        'choc': choc,
-        'chocAVenir': chocAVenir,
-      };
+  Json toJson() => {'id': id, 'joueur': joueur, 'type': type.name, 'resistance': resistance};
 
   factory Vehicule.fromJson(Json j) => Vehicule(
-        id: j['id'] as int,
-        joueur: j['joueur'] as int,
-        type: TypeVehicule.values.byName(j['type'] as String),
-        resistance: j['resistance'] as int,
-      )
-        ..aBouge = j['bouge'] as bool
-        ..aFonce = j['fonce'] as bool
-        ..choc = j['choc'] as bool
-        ..chocAVenir = j['chocAVenir'] as bool;
+    id: j['id'] as int,
+    joueur: j['joueur'] as int,
+    type: TypeVehicule.values.byName(j['type'] as String),
+    resistance: j['resistance'] as int,
+  );
 }
 
 /// Frappe ou fumigène posé sur la table.
@@ -354,8 +353,8 @@ class Effet {
 
   Json toJson() => {'carte': carte.name, 'auteur': auteur, 'repere': repere};
   factory Effet.fromJson(Json j) => Effet(
-        carte: Carte.values.byName(j['carte'] as String),
-        auteur: j['auteur'] as int,
-        repere: j['repere'] as int,
-      );
+    carte: Carte.values.byName(j['carte'] as String),
+    auteur: j['auteur'] as int,
+    repere: j['repere'] as int,
+  );
 }

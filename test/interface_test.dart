@@ -44,16 +44,33 @@ Future<void> toucher(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
-Future<Session> ouvrirPartie(WidgetTester t,
-    {int joueurs = 2, Reglages? reglages, void Function(Partie)? avant}) async {
+/// Touche une tuile repérée par sa clé, en faisant défiler si besoin.
+Future<void> viser(WidgetTester t, String cle) async {
+  final f = find.byKey(ValueKey(cle));
+  await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
+  await toucher(t, f);
+}
+
+Future<Session> ouvrirPartie(
+  WidgetTester t, {
+  int joueurs = 2,
+  Reglages? reglages,
+  void Function(Partie)? avant,
+}) async {
   final p = Partie.nouvelle(reglages ?? Reglages(), [
     for (var i = 0; i < joueurs; i++)
       ConfigJoueur(nom: ['Léo', 'Emma', 'Papa', 'Maman'][i], couleur: i, equipe: i % 2),
-  ])
-    ..prendreLaMain();
+  ])..prendreLaMain();
   avant?.call(p);
   final session = Session(p);
-  await lancer(t, MaterialApp(debugShowCheckedModeBanner: false, theme: creerTheme(), home: EcranJeu(session: session)));
+  await lancer(
+    t,
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: creerTheme(),
+      home: EcranJeu(session: session),
+    ),
+  );
   return session;
 }
 
@@ -108,12 +125,15 @@ void main() {
 
   testWidgets('dé du début de tour : carte au-dessus de 15, sinon rien', (t) async {
     for (final gagne in [true, false]) {
-      await ouvrirPartie(t, avant: (p) {
-        while ((p.deCarte! > 15) != gagne) {
-          p.finirTour();
-        }
-        p.passage = true;
-      });
+      await ouvrirPartie(
+        t,
+        avant: (p) {
+          while ((p.deCarte! > 15) != gagne) {
+            p.finirTour();
+          }
+          p.passage = true;
+        },
+      );
       expect(find.text('Pas de carte cette fois.'), findsNothing);
       await toucher(t, find.text('Lancer le dé'));
       await photo(t, gagne ? '09_de_gagne' : '09_de_perdu');
@@ -123,103 +143,87 @@ void main() {
     }
   });
 
-  testWidgets('soldat : tir, annonce, annulation', (t) async {
+  testWidgets('ennemi touché en deux touchers, annulation, retour en jeu', (t) async {
     final session = await ouvrirPartie(t);
-    final p = session.partie;
-    final sniper = p.soldatsDe(p.actif).firstWhere((s) => s.classe == Classe.sniper);
-    await toucher(t, find.byKey(ValueKey('mien-${sniper.id}')));
-    await photo(t, '10_fiche_soldat');
-    await toucher(t, find.text('Tirer'));
-    final cibles = p.ciblesSoldats(p.joueurActif.equipe);
-    await toucher(t, find.byKey(ValueKey('soldat-${cibles[0].id}')));
-    await toucher(t, find.byKey(ValueKey('soldat-${cibles[1].id}')));
-    // Troisième cible refusée : 2 dégâts seulement
-    await toucher(t, find.byKey(ValueKey('soldat-${cibles[2].id}')));
-    await photo(t, '11_tir');
-    await toucher(t, find.text('Feu !'));
-    expect(session.partie.vivantsEquipe(1 - p.actif), 4);
-    await photo(t, '12_apres_tir');
+    final autre = 1 - session.partie.actif;
+    final cible = session.partie.soldatsDe(autre).first.id;
+    await photo(t, '10_tour');
+    await viser(t, 'soldat-$cible');
+    await photo(t, '11_fiche');
+    await toucher(t, find.text('Éliminé').last);
+    expect(session.partie.vivantsEquipe(autre), 5);
+    await photo(t, '12_apres');
     await toucher(t, find.byTooltip('Annuler la dernière action'));
-    expect(session.partie.vivantsEquipe(1 - p.actif), 6);
+    expect(session.partie.vivantsEquipe(autre), 6);
+    await viser(t, 'soldat-$cible');
+    await toucher(t, find.text('Éliminé').last);
+    await viser(t, 'soldat-$cible');
+    await toucher(t, find.text('Remettre en jeu'));
+    expect(session.partie.vivantsEquipe(autre), 6);
   });
 
-  testWidgets('véhicule détruit : passagers désignés d\'office', (t) async {
-    late int vehicule;
-    final session = await ouvrirPartie(t, avant: (p) {
-      final v = p.vehiculesDe(1 - p.actif).first;
-      vehicule = v.id;
-      p.soldatsDe(1 - p.actif).first.vehicule = v.id;
-    });
-    final p = session.partie;
-    final sniper = p.soldatsDe(p.actif).firstWhere((s) => s.classe == Classe.sniper);
-    await toucher(t, find.byKey(ValueKey('mien-${sniper.id}')));
-    await toucher(t, find.text('Tirer'));
-    await toucher(t, find.byKey(ValueKey('vehicule-$vehicule')));
-    await toucher(t, find.byKey(ValueKey('vehicule-$vehicule')));
-    await toucher(t, find.text('Feu !'));
-    await photo(t, '13_explosion');
-    await toucher(t, find.text('Valider : 1 touché'));
-    expect(session.partie.vivantsEquipe(1 - p.actif), 5);
-  });
-
-  testWidgets('monter, rouler, foncer, caisse', (t) async {
+  testWidgets('caisse, bonus utilisé, surnom', (t) async {
     final session = await ouvrirPartie(t);
-    final p = session.partie;
-    final e = p.soldatsDe(p.actif).first;
-    await toucher(t, find.byKey(ValueKey('mien-${e.id}')));
-    await toucher(t, find.text('Ramasser une caisse'));
-    await photo(t, '14_caisse');
-    await toucher(t, find.text('Lunette de visée'));
-    expect(p.portee(e), 3);
-    await toucher(t, find.text('Monter : Voiture'));
-    expect(e.vehicule, isNotNull);
-    await t.tapAt(const Offset(180, 20));
-    await t.pumpAndSettle();
-    await toucher(t, find.text('Voiture'));
-    await photo(t, '15_vehicule');
-    await toucher(t, find.text('Foncer sur un ennemi'));
-    final cible = p.ciblesSoldats(p.joueurActif.equipe).first;
-    await toucher(t, find.byKey(ValueKey('soldat-${cible.id}')));
-    expect(cible.vivant, isFalse);
+    final id = session.partie.soldatsDe(session.partie.actif).first.id;
+    await viser(t, 'mien-$id');
+    await toucher(t, find.text('Caisse ramassée'));
+    await toucher(t, find.text('Munitions perforantes'));
+    expect(session.partie.soldats[id].bonus, Bonus.munitions);
+    await viser(t, 'mien-$id');
+    await photo(t, '13_bonus');
+    await toucher(t, find.text('Bonus utilisé'));
+    expect(session.partie.soldats[id].bonus, isNull);
+    await viser(t, 'mien-$id');
+    await toucher(t, find.byTooltip('Donner un surnom'));
+    await t.enterText(find.byType(TextField), 'Rambo');
+    await toucher(t, find.text('Valider'));
+    expect(find.text('1. Rambo'), findsOneWidget);
+  });
+
+  testWidgets('véhicule touché jusqu\'à l\'explosion', (t) async {
+    final session = await ouvrirPartie(t);
+    final autre = 1 - session.partie.actif;
+    final v = session.partie.vehiculesDe(autre).first.id;
+    await viser(t, 'vehicule-$v');
+    await toucher(t, find.text('Touché'));
+    await viser(t, 'vehicule-$v');
+    await photo(t, '14_vehicule');
+    await toucher(t, find.text('Touché : il explose !'));
+    expect(find.text('Boum !'), findsOneWidget);
+    await viser(t, 'soldat-${session.partie.soldatsDe(autre).first.id}');
+    await photo(t, '15_explosion');
+    await toucher(t, find.text('Valider : 1 touché'));
+    expect(session.partie.vivantsEquipe(autre), 5);
   });
 
   testWidgets('cartes : frappe, puis embuscade pendant le tour adverse', (t) async {
-    final session = await ouvrirPartie(t, avant: (p) {
-      p.joueurActif.main
-        ..clear()
-        ..addAll([Carte.frappe, Carte.embuscade]);
-      p.joueurs[1 - p.actif].main
-        ..clear()
-        ..add(Carte.embuscade);
-    });
+    final session = await ouvrirPartie(
+      t,
+      avant: (p) {
+        p.joueurActif.main
+          ..clear()
+          ..addAll([Carte.frappe, Carte.embuscade]);
+        p.joueurs[1 - p.actif].main
+          ..clear()
+          ..add(Carte.embuscade);
+      },
+    );
     final p = session.partie;
     await toucher(t, find.text('Cartes (2)'));
-    await photo(t, '16_cartes');
     await toucher(t, find.text('Jouer'));
     expect(p.effets.single.carte, Carte.frappe);
-    ScaffoldMessenger.of(t.element(find.byType(EcranJeu))).clearSnackBars();
-    await t.pumpAndSettle();
-    await photo(t, '17_frappe_annoncee');
-
-    // L'adversaire sort son embuscade pendant mon tour
-    final autre = 1 - p.actif;
-    await t.scrollUntilVisible(find.widgetWithText(TextButton, 'Cartes (1)'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await toucher(t, find.widgetWithText(TextButton, 'Cartes (1)'));
+    final bouton = find.widgetWithText(TextButton, 'Cartes (1)');
+    await t.scrollUntilVisible(bouton, 150, scrollable: find.byType(Scrollable).first);
+    await toucher(t, bouton);
     await toucher(t, find.text('Voir mes cartes'));
     await toucher(t, find.text('Jouer'));
-    await toucher(t, find.byKey(ValueKey('soldat-${p.soldatsDe(autre).first.id}')));
-    expect(find.text('Embuscade !'), findsOneWidget);
-    final cible = p.soldatsDe(p.actif).first;
-    await toucher(t, find.byKey(ValueKey('soldat-${cible.id}')));
-    await toucher(t, find.text('Feu !'));
-    expect(cible.vivant, isFalse);
-    expect(p.joueurs[autre].main, isEmpty);
-
-    session.agir((p) => p
-      ..finirTour()
-      ..finirTour()
-      ..prendreLaMain());
+    expect(p.joueurs[1 - p.actif].main, isEmpty);
+    session.agir(
+      (p) => p
+        ..finirTour()
+        ..finirTour()
+        ..prendreLaMain(),
+    );
     await t.pumpAndSettle();
     expect(find.text('La frappe tombe !'), findsOneWidget);
     await toucher(t, find.text('Personne n\'est touché'));
@@ -227,18 +231,15 @@ void main() {
   });
 
   testWidgets('drapeau ramené : écran de victoire', (t) async {
-    final session = await ouvrirPartie(t,
-        joueurs: 4, reglages: Reglages(mode: ModeVictoire.drapeau, enEquipes: true), avant: (p) {
-      final s = p.soldatsDe(p.actif).first;
-      p.tirer(s, surSoldats: {p.ciblesSoldats(p.joueurActif.equipe).first.id: 1});
-    });
-    await photo(t, '18_quatre_joueurs');
-    final p = session.partie;
-    await toucher(t, find.byKey(ValueKey('mien-${p.soldatsDe(p.actif).first.id}')));
-    await toucher(t, find.textContaining('Prendre le drapeau'));
-    await photo(t, '19_drapeau');
-    await toucher(t, find.text('Drapeau ramené au camp !'));
+    await ouvrirPartie(
+      t,
+      joueurs: 4,
+      reglages: Reglages(mode: ModeVictoire.drapeau, enEquipes: true),
+    );
+    await photo(t, '16_quatre_joueurs');
+    await toucher(t, find.text('J\'ai ramené le drapeau !'));
+    await toucher(t, find.text('Oui, gagné !'));
     expect(find.textContaining('Victoire d'), findsOneWidget);
-    await photo(t, '20_victoire');
+    await photo(t, '17_victoire');
   });
 }

@@ -5,11 +5,9 @@ import '../logique/modeles.dart';
 /// Un morceau de figurine : soit un trait épais arrondi, soit une forme.
 class _Piece {
   _Piece.trait(List<Offset> points, this.epaisseur)
-      : chemin = Path()..addPolygon(points, false),
-        pleine = false;
-  _Piece.forme(this.chemin)
-      : epaisseur = 0,
-        pleine = true;
+    : chemin = Path()..addPolygon(points, false),
+      pleine = false;
+  _Piece.forme(this.chemin) : epaisseur = 0, pleine = true;
 
   final Path chemin;
   final double epaisseur;
@@ -24,17 +22,19 @@ class _Piece {
       toile.drawPath(chemin, pinceau);
       if (contour > 0) {
         toile.drawPath(
-            chemin,
-            pinceau
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = contour * 2);
-      }
-    } else {
-      toile.drawPath(
           chemin,
           pinceau
             ..style = PaintingStyle.stroke
-            ..strokeWidth = epaisseur + contour * 2);
+            ..strokeWidth = contour * 2,
+        );
+      }
+    } else {
+      toile.drawPath(
+        chemin,
+        pinceau
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = epaisseur + contour * 2,
+      );
     }
   }
 }
@@ -43,12 +43,14 @@ Offset _p(double x, double y) => Offset(x, y);
 
 /// Tête et casque, centrés en (x, y).
 List<_Piece> _tete(double x, double y) => [
-      _Piece.forme(Path()..addOval(Rect.fromCircle(center: _p(x, y + 2), radius: 9))),
-      _Piece.forme(Path()
-        ..moveTo(x - 14, y + 1)
-        ..arcToPoint(_p(x + 14, y + 1), radius: const Radius.circular(13.5))
-        ..close()),
-    ];
+  _Piece.forme(Path()..addOval(Rect.fromCircle(center: _p(x, y + 2), radius: 9))),
+  _Piece.forme(
+    Path()
+      ..moveTo(x - 14, y + 1)
+      ..arcToPoint(_p(x + 14, y + 1), radius: const Radius.circular(13.5))
+      ..close(),
+  ),
+];
 
 Path _rect(double g, double h, double l, double ht, [double r = 3]) =>
     Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(g, h, l, ht), Radius.circular(r)));
@@ -80,10 +82,9 @@ class Figurine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: classe.nom,
-        child: CustomPaint(
-            size: Size.square(taille), painter: _PeintreSoldat(classe, couleur, vivant)),
-      );
+    label: classe.nom,
+    child: CustomPaint(size: Size.square(taille), painter: _PeintreSoldat(classe, couleur, vivant)),
+  );
 }
 
 class _PeintreSoldat extends CustomPainter {
@@ -105,67 +106,64 @@ class _PeintreSoldat extends CustomPainter {
         ..translate(-14, -8);
     }
     final couche = classe == Classe.sniper;
-    _peindre(
-        toile,
-        [
-          _Piece.forme(Path()
-            ..addOval(Rect.fromCenter(
-                center: _p(60, 109), width: couche ? 112 : 74, height: 14)))
-        ],
-        Color.lerp(teinte, Colors.black, 0.15)!);
+    _peindre(toile, [
+      _Piece.forme(
+        Path()..addOval(Rect.fromCenter(center: _p(60, 109), width: couche ? 112 : 74, height: 14)),
+      ),
+    ], Color.lerp(teinte, Colors.black, 0.15)!);
     _peindre(toile, _pieces(), teinte);
     _reflets(toile, teinte);
   }
 
   List<_Piece> _pieces() => switch (classe) {
-        Classe.assaut => [
-            _Piece.trait([_p(52, 68), _p(43, 86), _p(40, 105)], 11),
-            _Piece.trait([_p(56, 68), _p(68, 86), _p(72, 105)], 11),
-            _Piece.trait([_p(56, 44), _p(54, 66)], 21),
-            _Piece.trait([_p(50, 46), _p(108, 42)], 5),
-            _Piece.trait([_p(50, 47), _p(66, 46)], 8),
-            _Piece.trait([_p(56, 44), _p(68, 57), _p(80, 46)], 8),
-            ..._tete(58, 24),
-          ],
-        Classe.eclaireur => [
-            _Piece.trait([_p(50, 68), _p(34, 84), _p(12, 82)], 11),
-            _Piece.trait([_p(54, 68), _p(76, 78), _p(74, 104)], 11),
-            _Piece.trait([_p(62, 44), _p(53, 66)], 20),
-            _Piece.trait([_p(60, 44), _p(42, 52), _p(30, 42)], 8),
-            _Piece.trait([_p(70, 66), _p(98, 40)], 5),
-            _Piece.trait([_p(64, 44), _p(76, 60), _p(90, 48)], 8),
-            ..._tete(68, 24),
-          ],
-        Classe.mitrailleur => [
-            _Piece.trait([_p(50, 80), _p(38, 104), _p(18, 105)], 11),
-            _Piece.trait([_p(54, 80), _p(78, 82), _p(78, 105)], 12),
-            _Piece.trait([_p(54, 58), _p(52, 78)], 22),
-            ..._tete(56, 34),
-            _Piece.trait([_p(14, 54), _p(98, 48)], 12),
-            _Piece.trait([_p(98, 48), _p(106, 47.4)], 18),
-            _Piece.trait([_p(56, 62), _p(70, 70), _p(76, 54)], 8),
-          ],
-        Classe.sniper => [
-            _Piece.trait([_p(32, 98), _p(8, 104)], 10),
-            _Piece.trait([_p(32, 96), _p(14, 90)], 10),
-            _Piece.trait([_p(58, 88), _p(32, 97)], 18),
-            _Piece.trait([_p(88, 82), _p(84, 104)], 3.5),
-            _Piece.trait([_p(88, 82), _p(97, 103)], 3.5),
-            _Piece.trait([_p(66, 84), _p(116, 79)], 5),
-            _Piece.trait([_p(76, 76), _p(90, 75)], 6),
-            _Piece.trait([_p(58, 90), _p(70, 101), _p(80, 85)], 8),
-            ..._tete(62, 70),
-          ],
-        Classe.medecin => [
-            _Piece.forme(_rect(26, 40, 20, 30, 6)),
-            _Piece.trait([_p(53, 70), _p(48, 88), _p(46, 105)], 11),
-            _Piece.trait([_p(60, 70), _p(66, 88), _p(70, 105)], 11),
-            _Piece.trait([_p(57, 45), _p(56, 68)], 21),
-            _Piece.trait([_p(60, 45), _p(76, 54), _p(88, 62)], 8),
-            _Piece.forme(_rect(76, 64, 28, 21, 4)),
-            ..._tete(58, 25),
-          ],
-      };
+    Classe.assaut => [
+      _Piece.trait([_p(52, 68), _p(43, 86), _p(40, 105)], 11),
+      _Piece.trait([_p(56, 68), _p(68, 86), _p(72, 105)], 11),
+      _Piece.trait([_p(56, 44), _p(54, 66)], 21),
+      _Piece.trait([_p(50, 46), _p(108, 42)], 5),
+      _Piece.trait([_p(50, 47), _p(66, 46)], 8),
+      _Piece.trait([_p(56, 44), _p(68, 57), _p(80, 46)], 8),
+      ..._tete(58, 24),
+    ],
+    Classe.eclaireur => [
+      _Piece.trait([_p(50, 68), _p(34, 84), _p(12, 82)], 11),
+      _Piece.trait([_p(54, 68), _p(76, 78), _p(74, 104)], 11),
+      _Piece.trait([_p(62, 44), _p(53, 66)], 20),
+      _Piece.trait([_p(60, 44), _p(42, 52), _p(30, 42)], 8),
+      _Piece.trait([_p(70, 66), _p(98, 40)], 5),
+      _Piece.trait([_p(64, 44), _p(76, 60), _p(90, 48)], 8),
+      ..._tete(68, 24),
+    ],
+    Classe.mitrailleur => [
+      _Piece.trait([_p(50, 80), _p(38, 104), _p(18, 105)], 11),
+      _Piece.trait([_p(54, 80), _p(78, 82), _p(78, 105)], 12),
+      _Piece.trait([_p(54, 58), _p(52, 78)], 22),
+      ..._tete(56, 34),
+      _Piece.trait([_p(14, 54), _p(98, 48)], 12),
+      _Piece.trait([_p(98, 48), _p(106, 47.4)], 18),
+      _Piece.trait([_p(56, 62), _p(70, 70), _p(76, 54)], 8),
+    ],
+    Classe.sniper => [
+      _Piece.trait([_p(32, 98), _p(8, 104)], 10),
+      _Piece.trait([_p(32, 96), _p(14, 90)], 10),
+      _Piece.trait([_p(58, 88), _p(32, 97)], 18),
+      _Piece.trait([_p(88, 82), _p(84, 104)], 3.5),
+      _Piece.trait([_p(88, 82), _p(97, 103)], 3.5),
+      _Piece.trait([_p(66, 84), _p(116, 79)], 5),
+      _Piece.trait([_p(76, 76), _p(90, 75)], 6),
+      _Piece.trait([_p(58, 90), _p(70, 101), _p(80, 85)], 8),
+      ..._tete(62, 70),
+    ],
+    Classe.medecin => [
+      _Piece.forme(_rect(26, 40, 20, 30, 6)),
+      _Piece.trait([_p(53, 70), _p(48, 88), _p(46, 105)], 11),
+      _Piece.trait([_p(60, 70), _p(66, 88), _p(70, 105)], 11),
+      _Piece.trait([_p(57, 45), _p(56, 68)], 21),
+      _Piece.trait([_p(60, 45), _p(76, 54), _p(88, 62)], 8),
+      _Piece.forme(_rect(76, 64, 28, 21, 4)),
+      ..._tete(58, 25),
+    ],
+  };
 
   void _reflets(Canvas toile, Color teinte) {
     final clair = Paint()
@@ -206,10 +204,9 @@ class DessinVehicule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: type.nom,
-        child: CustomPaint(
-            size: Size(taille, taille * 0.6), painter: _PeintreVehicule(type, couleur)),
-      );
+    label: type.nom,
+    child: CustomPaint(size: Size(taille, taille * 0.6), painter: _PeintreVehicule(type, couleur)),
+  );
 }
 
 class _PeintreVehicule extends CustomPainter {
@@ -230,19 +227,25 @@ class _PeintreVehicule extends CustomPainter {
     switch (type) {
       case TypeVehicule.voiture:
         _peindre(toile, [
-          _Piece.forme(Path()
-            ..moveTo(28, 34)
-            ..quadraticBezierTo(38, 14, 48, 14)
-            ..lineTo(70, 14)
-            ..quadraticBezierTo(82, 16, 90, 34)
-            ..close()),
+          _Piece.forme(
+            Path()
+              ..moveTo(28, 34)
+              ..quadraticBezierTo(38, 14, 48, 14)
+              ..lineTo(70, 14)
+              ..quadraticBezierTo(82, 16, 90, 34)
+              ..close(),
+          ),
           _Piece.forme(_rect(8, 32, 104, 22, 9)),
         ], couleur);
         toile
           ..drawPath(
-              Path()..addPolygon([_p(38, 32), _p(47, 19), _p(58, 19), _p(58, 32)], true), vitre)
+            Path()..addPolygon([_p(38, 32), _p(47, 19), _p(58, 19), _p(58, 32)], true),
+            vitre,
+          )
           ..drawPath(
-              Path()..addPolygon([_p(63, 32), _p(63, 19), _p(70, 19), _p(81, 32)], true), vitre);
+            Path()..addPolygon([_p(63, 32), _p(63, 19), _p(70, 19), _p(81, 32)], true),
+            vitre,
+          );
         _roue(toile, 32, 55, 11);
         _roue(toile, 90, 55, 11);
       case TypeVehicule.quatreQuatre:
@@ -270,9 +273,16 @@ class _PeintreVehicule extends CustomPainter {
         _peindre(toile, [
           _Piece.trait([_p(66, 20), _p(114, 15)], 6),
           _Piece.forme(_rect(36, 10, 40, 20, 8)),
-          _Piece.forme(Path()
-            ..addPolygon([_p(8, 40), _p(20, 27), _p(98, 27), _p(112, 40), _p(104, 48), _p(14, 48)],
-                true)),
+          _Piece.forme(
+            Path()..addPolygon([
+              _p(8, 40),
+              _p(20, 27),
+              _p(98, 27),
+              _p(112, 40),
+              _p(104, 48),
+              _p(14, 48),
+            ], true),
+          ),
         ], couleur);
         toile.drawPath(_rect(10, 43, 100, 22, 11), Paint()..color = const Color(0xFF20231C));
         for (var x = 22.0; x <= 100; x += 19) {

@@ -24,8 +24,10 @@ class _EcranPreparationState extends State<EcranPreparation> {
     ConfigJoueur(couleur: 0, equipe: 0),
     ConfigJoueur(couleur: 1, equipe: 1),
   ];
-  final List<TextEditingController> _noms =
-      List.generate(_joueursMax, (_) => TextEditingController());
+  final List<TextEditingController> _noms = List.generate(
+    _joueursMax,
+    (_) => TextEditingController(),
+  );
   bool _pret = false;
   int _etape = 0;
 
@@ -63,20 +65,24 @@ class _EcranPreparationState extends State<EcranPreparation> {
   String _nom(int i) => _joueurs[i].nom.trim().isEmpty ? 'Joueur ${i + 1}' : _joueurs[i].nom.trim();
 
   void _changerNombre(int n) => setState(() {
-        while (_joueurs.length > n) {
-          _joueurs.removeLast();
-          _noms[_joueurs.length].clear();
-        }
-        while (_joueurs.length < n) {
-          final prises = {for (final j in _joueurs) j.couleur};
-          _joueurs.add(ConfigJoueur(
-            couleur: List.generate(couleursArmees.length, (i) => i)
-                .firstWhere((c) => !prises.contains(c)),
-            equipe: _joueurs.length % 2,
-          ));
-        }
-        if (n < 3) _reglages.enEquipes = false;
-      });
+    while (_joueurs.length > n) {
+      _joueurs.removeLast();
+      _noms[_joueurs.length].clear();
+    }
+    while (_joueurs.length < n) {
+      final prises = {for (final j in _joueurs) j.couleur};
+      _joueurs.add(
+        ConfigJoueur(
+          couleur: List.generate(
+            couleursArmees.length,
+            (i) => i,
+          ).firstWhere((c) => !prises.contains(c)),
+          equipe: _joueurs.length % 2,
+        ),
+      );
+    }
+    if (n < 3) _reglages.enEquipes = false;
+  });
 
   /// Message qui bloque l'étape en cours, ou `null`.
   String? get _blocage {
@@ -98,8 +104,9 @@ class _EcranPreparationState extends State<EcranPreparation> {
     await Stockage.ecrireConfig(_reglages, _joueurs);
     await Stockage.ecrirePartie(partie);
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => EcranJeu(session: Session(partie))));
+    await Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => EcranJeu(session: Session(partie))));
   }
 
   @override
@@ -120,41 +127,49 @@ class _EcranPreparationState extends State<EcranPreparation> {
         body: FondCarte(
           child: !_pret
               ? const SizedBox()
-              : Column(children: [
-                  Expanded(
-                    child: ListView(
-                      key: ValueKey(_etape),
-                      padding: const EdgeInsets.all(12),
-                      children: switch (_etape) {
-                        0 => _etapeJoueurs(),
-                        1 => _etapeMission(),
-                        _ => _etapeEscouade(_joueurs[_etape - 2]),
-                      },
+              : Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        key: ValueKey(_etape),
+                        padding: const EdgeInsets.all(12),
+                        children: switch (_etape) {
+                          0 => _etapeJoueurs(),
+                          1 => _etapeMission(),
+                          _ => _etapeEscouade(_joueurs[_etape - 2]),
+                        },
+                      ),
                     ),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        if (blocage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(blocage,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (blocage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  blocage,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
                                     color: Color(0xFFFFC9A3),
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w600)),
-                          ),
-                        GrosBouton(
-                          _etape == _joueurs.length + 1 ? 'Commencer la partie' : 'Suivant',
-                          onPressed: blocage == null ? _avancer : null,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            GrosBouton(
+                              _etape == _joueurs.length + 1 ? 'Commencer la partie' : 'Suivant',
+                              onPressed: blocage == null ? _avancer : null,
+                            ),
+                          ],
                         ),
-                      ]),
+                      ),
                     ),
-                  ),
-                ]),
+                  ],
+                ),
         ),
       ),
     );
@@ -163,30 +178,34 @@ class _EcranPreparationState extends State<EcranPreparation> {
   // --- Étape 1 : joueurs ---------------------------------------------------
 
   List<Widget> _etapeJoueurs() => [
-        Fiche(
-          marge: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-          child: Row(children: [
-            const Expanded(child: Text('Nombre de joueurs', style: _libelle)),
-            Compteur(
-                valeur: _joueurs.length, min: 2, max: _joueursMax, onChange: _changerNombre),
-          ]),
-        ),
-        if (_joueurs.length > 2) ...[
-          const SizedBox(height: 12),
-          Fiche(
-            marge: EdgeInsets.zero,
-            child: SwitchListTile(
-              title: const Text('Jouer en équipes', style: _libelle),
-              value: _reglages.enEquipes,
-              onChanged: (v) => setState(() => _reglages.enEquipes = v),
-            ),
-          ),
+    Fiche(
+      marge: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+      child: Row(
+        children: [
+          const Expanded(child: Text('Nombre de joueurs', style: _libelle)),
+          Compteur(valeur: _joueurs.length, min: 2, max: _joueursMax, onChange: _changerNombre),
         ],
-        for (final (i, j) in _joueurs.indexed) ...[
-          const SizedBox(height: 12),
-          Fiche(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+      ),
+    ),
+    if (_joueurs.length > 2) ...[
+      const SizedBox(height: 12),
+      Fiche(
+        marge: EdgeInsets.zero,
+        child: SwitchListTile(
+          title: const Text('Jouer en équipes', style: _libelle),
+          value: _reglages.enEquipes,
+          onChanged: (v) => setState(() => _reglages.enEquipes = v),
+        ),
+      ),
+    ],
+    for (final (i, j) in _joueurs.indexed) ...[
+      const SizedBox(height: 12),
+      Fiche(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 Figurine(classe: Classe.assaut, couleur: couleurArmee(j.couleur), taille: 48),
                 const SizedBox(width: 12),
                 Expanded(
@@ -207,28 +226,33 @@ class _EcranPreparationState extends State<EcranPreparation> {
                     onChanged: (v) => j.nom = v,
                   ),
                 ),
-              ]),
-              const SizedBox(height: 10),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
                 for (final (c, armee) in couleursArmees.indexed)
                   _pastille(j, c, armee.nom, armee.teinte),
-              ]),
-              if (_reglages.enEquipes) ...[
-                const SizedBox(height: 10),
-                SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('Équipe A')),
-                    ButtonSegment(value: 1, label: Text('Équipe B')),
-                  ],
-                  selected: {j.equipe},
-                  onSelectionChanged: (s) => setState(() => j.equipe = s.first),
-                ),
               ],
-            ]),
-          ),
-        ],
-      ];
+            ),
+            if (_reglages.enEquipes) ...[
+              const SizedBox(height: 10),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Équipe A')),
+                  ButtonSegment(value: 1, label: Text('Équipe B')),
+                ],
+                selected: {j.equipe},
+                onSelectionChanged: (s) => setState(() => j.equipe = s.first),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ],
+  ];
 
   Widget _pastille(ConfigJoueur j, int couleur, String nom, Color teinte) {
     final choisie = j.couleur == couleur;
@@ -261,151 +285,218 @@ class _EcranPreparationState extends State<EcranPreparation> {
   // --- Étape 2 : mission ---------------------------------------------------
 
   List<Widget> _etapeMission() => [
-        Fiche(
-          marge: const EdgeInsets.symmetric(vertical: 8),
-          child: RadioGroup<ModeVictoire>(
-            groupValue: _reglages.mode,
-            onChanged: (m) => setState(() => _reglages.mode = m!),
-            child: Column(children: [
-              for (final m in ModeVictoire.values)
-                RadioListTile<ModeVictoire>(
-                  value: m,
-                  title: Text(m.nom, style: _libelle),
-                  subtitle: Text(m.detail, style: _detail),
-                  secondary: Icon(iconeMode(m), color: Teintes.table),
-                ),
-            ]),
+    Fiche(
+      marge: const EdgeInsets.symmetric(vertical: 8),
+      child: RadioGroup<ModeVictoire>(
+        groupValue: _reglages.mode,
+        onChanged: (m) => setState(() => _reglages.mode = m!),
+        child: Column(
+          children: [
+            for (final m in ModeVictoire.values)
+              RadioListTile<ModeVictoire>(
+                value: m,
+                title: Text(m.nom, style: _libelle),
+                subtitle: Text(m.detail, style: _detail),
+                secondary: Icon(iconeMode(m), color: Teintes.table),
+              ),
+          ],
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    Fiche(
+      marge: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          if (_reglages.mode == ModeVictoire.zone)
+            _reglage(
+              'Tours à tenir',
+              null,
+              _reglages.toursZone,
+              2,
+              6,
+              1,
+              '',
+              (v) => _reglages.toursZone = v,
+            ),
+          if (_reglages.mode == ModeVictoire.tours)
+            _reglage(
+              'Nombre de tours',
+              null,
+              _reglages.toursMax,
+              3,
+              30,
+              1,
+              '',
+              (v) => _reglages.toursMax = v,
+            ),
+          _reglage(
+            '1 point sur la table',
+            'Pour les déplacements et les tirs',
+            _reglages.cmParPoint,
+            5,
+            30,
+            5,
+            ' cm',
+            (v) => _reglages.cmParPoint = v,
           ),
-        ),
-        const SizedBox(height: 12),
-        Fiche(
-          marge: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(children: [
-            if (_reglages.mode == ModeVictoire.zone)
-              _reglage('Tours à tenir', null, _reglages.toursZone, 2, 6, 1, '',
-                  (v) => _reglages.toursZone = v),
-            if (_reglages.mode == ModeVictoire.tours)
-              _reglage('Nombre de tours', null, _reglages.toursMax, 3, 30, 1, '',
-                  (v) => _reglages.toursMax = v),
-            _reglage('1 point sur la table', 'Pour les déplacements et les tirs',
-                _reglages.cmParPoint, 5, 30, 5, ' cm', (v) => _reglages.cmParPoint = v),
-            SwitchListTile(
-              title: const Text('Cartes événements', style: _libelle),
-              subtitle: const Text('Dé 20 à chaque tour : une carte si plus de $seuilDeCarte', style: _detail),
-              value: _reglages.avecCartes,
-              onChanged: (v) => setState(() => _reglages.avecCartes = v),
+          SwitchListTile(
+            title: const Text('Cartes événements', style: _libelle),
+            subtitle: const Text(
+              'Dé 20 à chaque tour : une carte si plus de $seuilDeCarte',
+              style: _detail,
             ),
-            SwitchListTile(
-              title: const Text('Adrénaline permanente', style: _libelle),
-              subtitle: const Text('Sinon, elle ne dure que le tour', style: _detail),
-              value: _reglages.adrenalinePermanente,
-              onChanged: (v) => setState(() => _reglages.adrenalinePermanente = v),
-            ),
-          ]),
-        ),
-      ];
+            value: _reglages.avecCartes,
+            onChanged: (v) => setState(() => _reglages.avecCartes = v),
+          ),
+          SwitchListTile(
+            title: const Text('Adrénaline permanente', style: _libelle),
+            subtitle: const Text('Sinon, elle ne dure que le tour', style: _detail),
+            value: _reglages.adrenalinePermanente,
+            onChanged: (v) => setState(() => _reglages.adrenalinePermanente = v),
+          ),
+        ],
+      ),
+    ),
+  ];
 
-  Widget _reglage(String titre, String? detail, int valeur, int min, int max, int pas,
-          String unite, void Function(int) change) =>
-      Padding(
-        padding: const EdgeInsets.only(left: 16, right: 4),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _reglage(
+    String titre,
+    String? detail,
+    int valeur,
+    int min,
+    int max,
+    int pas,
+    String unite,
+    void Function(int) change,
+  ) => Padding(
+    padding: const EdgeInsets.only(left: 16, right: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(titre, style: _libelle),
               if (detail != null) Text(detail, style: _detail),
-            ]),
+            ],
           ),
-          Compteur(
-              valeur: valeur,
-              min: min,
-              max: max,
-              pas: pas,
-              unite: unite,
-              onChange: (v) => setState(() => change(v))),
-        ]),
-      );
+        ),
+        Compteur(
+          valeur: valeur,
+          min: min,
+          max: max,
+          pas: pas,
+          unite: unite,
+          onChange: (v) => setState(() => change(v)),
+        ),
+      ],
+    ),
+  );
 
   // --- Étape 3 : escouade --------------------------------------------------
 
   List<Widget> _etapeEscouade(ConfigJoueur j) => [
-        Fiche(
-          marge: const EdgeInsets.fromLTRB(12, 14, 4, 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Fiche(
+      marge: const EdgeInsets.fromLTRB(12, 14, 4, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text('${j.totalSoldats} soldats', style: styleTitre(22)),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text('Entre 6 et 8, dont au moins 2 d\'assaut', style: _detail),
+          ),
+          if (j.conseil != null)
             Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Text('${j.totalSoldats} soldats', style: styleTitre(22)),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Text('Entre 6 et 8, dont au moins 2 d\'assaut', style: _detail),
-            ),
-            if (j.conseil != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 4, top: 4),
-                child: Text(j.conseil!,
-                    style: const TextStyle(
-                        fontSize: 14, color: Teintes.danger, fontWeight: FontWeight.w600)),
-              ),
-            for (final c in Classe.values)
-              _choix(
-                Figurine(classe: c, couleur: couleurArmee(j.couleur), taille: 54),
-                c.nom,
-                'Dépl. ${c.deplacement}, portée ${c.portee}, dégâts ${c.degats}',
-                j.soldats[c]!,
-                j.totalSoldats < ConfigJoueur.soldatsMax,
-                (v) => j.soldats[c] = v,
-              ),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        Fiche(
-          marge: const EdgeInsets.fromLTRB(12, 14, 4, 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
+              padding: const EdgeInsets.only(left: 4, top: 4),
               child: Text(
-                  j.totalVehicules == 0
-                      ? 'Aucun véhicule'
-                      : '${j.totalVehicules} véhicule${j.totalVehicules > 1 ? 's' : ''}',
-                  style: styleTitre(22)),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Text('3 au maximum', style: _detail),
-            ),
-            for (final t in TypeVehicule.values)
-              _choix(
-                DessinVehicule(type: t, couleur: couleurArmee(j.couleur), taille: 54),
-                t.nom,
-                'Dépl. ${t.deplacement}, résist. ${t.resistance}, places ${t.places}',
-                j.vehicules[t]!,
-                j.totalVehicules < ConfigJoueur.vehiculesMax,
-                (v) => j.vehicules[t] = v,
+                j.conseil!,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Teintes.danger,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-          ]),
-        ),
-      ];
+            ),
+          for (final c in Classe.values)
+            _choix(
+              Figurine(classe: c, couleur: couleurArmee(j.couleur), taille: 54),
+              c.nom,
+              'Dépl. ${c.deplacement}, portée ${c.portee}, dégâts ${c.degats}',
+              j.soldats[c]!,
+              j.totalSoldats < ConfigJoueur.soldatsMax,
+              (v) => j.soldats[c] = v,
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    Fiche(
+      marge: const EdgeInsets.fromLTRB(12, 14, 4, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              j.totalVehicules == 0
+                  ? 'Aucun véhicule'
+                  : '${j.totalVehicules} véhicule${j.totalVehicules > 1 ? 's' : ''}',
+              style: styleTitre(22),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text('3 au maximum', style: _detail),
+          ),
+          for (final t in TypeVehicule.values)
+            _choix(
+              DessinVehicule(type: t, couleur: couleurArmee(j.couleur), taille: 54),
+              t.nom,
+              'Dépl. ${t.deplacement}, résist. ${t.resistance}, places ${t.places}',
+              j.vehicules[t]!,
+              j.totalVehicules < ConfigJoueur.vehiculesMax,
+              (v) => j.vehicules[t] = v,
+            ),
+        ],
+      ),
+    ),
+  ];
 
-  Widget _choix(Widget image, String nom, String detail, int valeur, bool plusPossible,
-          void Function(int) change) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(children: [
-          image,
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _choix(
+    Widget image,
+    String nom,
+    String detail,
+    int valeur,
+    bool plusPossible,
+    void Function(int) change,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      children: [
+        image,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(nom, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               Text(detail, style: _detail),
-            ]),
+            ],
           ),
-          Compteur(
-              valeur: valeur,
-              max: plusPossible ? 99 : valeur,
-              onChange: (v) => setState(() => change(v))),
-        ]),
-      );
+        ),
+        Compteur(
+          valeur: valeur,
+          max: plusPossible ? 99 : valeur,
+          onChange: (v) => setState(() => change(v)),
+        ),
+      ],
+    ),
+  );
 
   static const _libelle = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
   static const _detail = TextStyle(fontSize: 14, color: Teintes.encreDouce);

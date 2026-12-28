@@ -12,8 +12,10 @@ class FondCarte extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: const _PeintreRelief(), child: SizedBox.expand(child: child));
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _PeintreRelief(),
+    child: SizedBox.expand(child: child),
+  );
 }
 
 class _PeintreRelief extends CustomPainter {
@@ -58,16 +60,21 @@ class Fiche extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Teintes.carton,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(padding: marge, child: child),
-      );
+    color: Teintes.carton,
+    borderRadius: BorderRadius.circular(14),
+    child: Padding(padding: marge, child: child),
+  );
 }
 
 /// Gros bouton d'action, facile à viser pour un enfant.
 class GrosBouton extends StatelessWidget {
-  const GrosBouton(this.texte,
-      {super.key, required this.onPressed, this.icone, this.couleur = Teintes.action});
+  const GrosBouton(
+    this.texte, {
+    super.key,
+    required this.onPressed,
+    this.icone,
+    this.couleur = Teintes.action,
+  });
   final String texte;
   final VoidCallback? onPressed;
   final IconData? icone;
@@ -94,13 +101,19 @@ class GrosBouton extends StatelessWidget {
                 HapticFeedback.lightImpact();
                 onPressed!();
               },
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (icone != null) ...[Icon(icone, size: 22), const SizedBox(width: 10)],
-          Flexible(
-              child: Text(texte,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-        ]),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icone != null) ...[Icon(icone, size: 22), const SizedBox(width: 10)],
+            Flexible(
+              child: Text(
+                texte,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -125,49 +138,52 @@ class Compteur extends StatelessWidget {
   final ValueChanged<int> onChange;
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(
-          tooltip: 'Moins',
-          iconSize: 30,
-          color: Teintes.table,
-          onPressed: valeur - pas >= min ? () => onChange(valeur - pas) : null,
-          icon: const Icon(Icons.remove_circle_outline),
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 24),
-          child: Text('$valeur$unite', textAlign: TextAlign.center, style: styleTitre(20)),
-        ),
-        IconButton(
-          tooltip: 'Plus',
-          iconSize: 30,
-          color: Teintes.table,
-          onPressed: valeur + pas <= max ? () => onChange(valeur + pas) : null,
-          icon: const Icon(Icons.add_circle_outline),
-        ),
-      ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'Moins',
+        iconSize: 30,
+        color: Teintes.table,
+        onPressed: valeur - pas >= min ? () => onChange(valeur - pas) : null,
+        icon: const Icon(Icons.remove_circle_outline),
+      ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 24),
+        child: Text('$valeur$unite', textAlign: TextAlign.center, style: styleTitre(20)),
+      ),
+      IconButton(
+        tooltip: 'Plus',
+        iconSize: 30,
+        color: Teintes.table,
+        onPressed: valeur + pas <= max ? () => onChange(valeur + pas) : null,
+        icon: const Icon(Icons.add_circle_outline),
+      ),
+    ],
+  );
 }
 
 IconData iconeBonus(Bonus b) => switch (b) {
-      Bonus.adrenaline => Icons.bolt,
-      Bonus.munitions => Icons.local_fire_department,
-      Bonus.trousse => Icons.medical_services,
-      Bonus.gilet => Icons.shield,
-      Bonus.lunette => Icons.gps_fixed,
-    };
+  Bonus.adrenaline => Icons.bolt,
+  Bonus.munitions => Icons.local_fire_department,
+  Bonus.trousse => Icons.medical_services,
+  Bonus.gilet => Icons.shield,
+  Bonus.lunette => Icons.gps_fixed,
+};
 
 IconData iconeCarte(Carte c) => switch (c) {
-      Carte.frappe => Icons.flight,
-      Carte.fumigene => Icons.cloud,
-      Carte.embuscade => Icons.visibility_off,
-      Carte.radio => Icons.wifi_off,
-    };
+  Carte.frappe => Icons.flight,
+  Carte.fumigene => Icons.cloud,
+  Carte.embuscade => Icons.visibility_off,
+  Carte.radio => Icons.wifi_off,
+};
 
 IconData iconeMode(ModeVictoire m) => switch (m) {
-      ModeVictoire.elimination => Icons.gps_fixed,
-      ModeVictoire.drapeau => Icons.flag,
-      ModeVictoire.zone => Icons.adjust,
-      ModeVictoire.tours => Icons.timer_outlined,
-    };
+  ModeVictoire.elimination => Icons.gps_fixed,
+  ModeVictoire.drapeau => Icons.flag,
+  ModeVictoire.zone => Icons.adjust,
+  ModeVictoire.tours => Icons.timer_outlined,
+};
 
 /// Demande une confirmation ; renvoie vrai seulement si on accepte.
 Future<bool> confirmer(BuildContext context, String titre, String texte, String oui) async =>

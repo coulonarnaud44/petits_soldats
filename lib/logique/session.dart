@@ -11,8 +11,7 @@ class Stockage {
   static const _clePartie = 'partie';
   static const _cleConfig = 'config';
 
-  static Future<Partie?> lirePartie() async =>
-      _lire(_clePartie, (j) => Partie.fromJson(j));
+  static Future<Partie?> lirePartie() async => _lire(_clePartie, (j) => Partie.fromJson(j));
 
   static Future<void> ecrirePartie(Partie? p) async {
     final prefs = await SharedPreferences.getInstance();
@@ -25,16 +24,22 @@ class Stockage {
 
   /// Dernière préparation, reproposée à la partie suivante.
   static Future<(Reglages, List<ConfigJoueur>)?> lireConfig() async => _lire(
-      _cleConfig,
-      (j) => (
-            Reglages.fromJson(j['reglages'] as Json),
-            [for (final c in j['joueurs'] as List) ConfigJoueur.fromJson(c as Json)]
-          ));
+    _cleConfig,
+    (j) => (
+      Reglages.fromJson(j['reglages'] as Json),
+      [for (final c in j['joueurs'] as List) ConfigJoueur.fromJson(c as Json)],
+    ),
+  );
 
   static Future<void> ecrireConfig(Reglages r, List<ConfigJoueur> joueurs) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_cleConfig,
-        jsonEncode({'reglages': r.toJson(), 'joueurs': [for (final j in joueurs) j.toJson()]}));
+    await prefs.setString(
+      _cleConfig,
+      jsonEncode({
+        'reglages': r.toJson(),
+        'joueurs': [for (final j in joueurs) j.toJson()],
+      }),
+    );
   }
 
   static Future<T?> _lire<T>(String cle, T Function(Json) lire) async {
