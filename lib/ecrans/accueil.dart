@@ -1,0 +1,120 @@
+import 'package:flutter/material.dart';
+
+import '../composants/communs.dart';
+import '../composants/figurine.dart';
+import '../logique/modeles.dart';
+import '../logique/partie.dart';
+import '../logique/session.dart';
+import '../theme.dart';
+import 'jeu.dart';
+import 'preparation.dart';
+import 'regles.dart';
+
+/// Prévient l'accueil quand on y revient, quel que soit le chemin suivi.
+final suiviEcrans = RouteObserver<ModalRoute<void>>();
+
+class EcranAccueil extends StatefulWidget {
+  const EcranAccueil({super.key});
+
+  @override
+  State<EcranAccueil> createState() => _EcranAccueilState();
+}
+
+class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
+  Partie? _enCours;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    suiviEcrans.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  @override
+  void dispose() {
+    suiviEcrans.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() => _charger();
+
+  Future<void> _charger() async {
+    final p = await Stockage.lirePartie();
+    if (mounted) setState(() => _enCours = p == null || p.terminee ? null : p);
+  }
+
+  Future<void> _ouvrir(Widget ecran) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+
+  Future<void> _nouvelle() async {
+    if (_enCours != null &&
+        !await confirmer(context, 'Nouvelle partie ?',
+            'La partie en cours sera remplacée quand la nouvelle commencera.', 'Continuer')) {
+      return;
+    }
+    if (mounted) await _ouvrir(const EcranPreparation());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _enCours;
+    return Scaffold(
+      body: FondCarte(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, c) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: c.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Column(children: [
+                      const SizedBox(height: 16),
+                      Text('Petits\nSoldats',
+                          textAlign: TextAlign.center, style: styleTitre(54, Teintes.carton)),
+                      const SizedBox(height: 8),
+                      const Text('& véhicules',
+                          style: TextStyle(color: Teintes.cartonSombre, fontSize: 20)),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: FittedBox(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          for (final (i, classe) in Classe.values.indexed)
+                            Figurine(classe: classe, couleur: couleurArmee(i), taille: 88),
+                        ]),
+                      ),
+                    ),
+                    Column(children: [
+                      if (p != null) ...[
+                        GrosBouton('Reprendre : tour ${p.tour}, à ${p.joueurActif.nom}',
+                            icone: Icons.play_arrow,
+                            onPressed: () => _ouvrir(EcranJeu(session: Session(p)))),
+                        const SizedBox(height: 12),
+                      ],
+                      GrosBouton('Nouvelle partie',
+                          icone: Icons.add,
+                          couleur: p == null ? Teintes.action : Teintes.carton,
+                          onPressed: _nouvelle),
+                      const SizedBox(height: 12),
+                      GrosBouton('Règles du jeu',
+                          icone: Icons.menu_book,
+                          couleur: Teintes.carton,
+                          onPressed: () => _ouvrir(const EcranRegles())),
+                    ]),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
