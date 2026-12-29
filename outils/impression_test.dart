@@ -16,6 +16,12 @@ import 'package:petits_soldats/theme.dart';
 
 import '../test/outils/police_roboto.dart';
 
+part 'impression_surprises.dart';
+
+/// Énergie du doudou géant pour chaque joueur. Simulé : environ une victoire
+/// sur deux pour une équipe moyenne, sans compter les cartes et les bonus.
+const _energieDoudou = 8;
+
 /// Un millimètre sur le papier.
 const mm = 4.0;
 const cm = 10 * mm;
@@ -614,6 +620,11 @@ Widget _drapeau(Color teinte) => Container(
 
 /// Patron d'une petite caisse en volume, faces de 2 cm.
 class _Patron extends CustomPainter {
+  const _Patron({this.icones});
+
+  /// Avec des icônes, le patron devient un dé à images.
+  final List<IconData>? icones;
+
   @override
   void paint(Canvas c, Size t) {
     const f = 20 * mm;
@@ -642,11 +653,21 @@ class _Patron extends CustomPainter {
       patte(Offset(bordX, f), Offset(bordX, 2 * f), dehors);
     }
     patte(const Offset(f, 4 * f), const Offset(2 * f, 4 * f), bas);
-    for (final (x, y) in [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (1, 3)]) {
+    for (final (i, (x, y)) in [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (1, 3)].indexed) {
       final r = Rect.fromLTWH(x * f, y * f, f, f);
       c
-        ..drawRect(r, Paint()..color = const Color(0xFFE2C48F))
+        ..drawRect(r, Paint()..color = icones == null ? const Color(0xFFE2C48F) : Colors.white)
         ..drawRect(r, bord);
+      if (icones != null) {
+        final icone = icones![i];
+        _ecrireAuCentre(
+          c,
+          String.fromCharCode(icone.codePoint),
+          TextStyle(fontFamily: icone.fontFamily, fontSize: 13 * mm, color: _bois),
+          r.center,
+        );
+        continue;
+      }
       final planche = Paint()
         ..color = const Color(0xFF9A6B2F)
         ..style = PaintingStyle.stroke
@@ -677,7 +698,7 @@ Widget _page(String titre, List<Widget> contenu, {String? sousTitre}) => Padding
   ),
 );
 
-Widget _bloc(String titre, List<String> lignes) => Padding(
+Widget _bloc(String titre, List<String> lignes, {double taille = 11.4}) => Padding(
   padding: const EdgeInsets.only(bottom: 3.6 * mm),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -690,8 +711,8 @@ Widget _bloc(String titre, List<String> lignes) => Padding(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('•  ', style: _t(11.4)),
-              Expanded(child: Text(l, style: _t(11.4))),
+              Text('•  ', style: _t(taille)),
+              Expanded(child: Text(l, style: _t(taille))),
             ],
           ),
         ),
@@ -721,42 +742,89 @@ Widget _tableau(List<double> parts, List<List<Widget>> lignes) => Table(
 Widget _cel(String s, {bool gras = false}) =>
     Text(s, style: _t(9.5, g: gras ? FontWeight.w700 : FontWeight.w400));
 
+/// Pour l'adulte qui imprime : quoi, combien et sur quel papier.
+Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de service', [
+  _bloc('Les réglages', const [
+    'Format A4, taille réelle ou 100 %, jamais « ajuster à la page ». Contrôle le trait de 10 cm.',
+    'Cartes (PDF 1) : recto verso, bord long. Les deux autres PDF : recto seul.',
+    'Papier épais, 160 à 200 g, pour les cartes et le décor. Papier normal pour les règles et la caserne.',
+  ]),
+  const SizedBox(height: 2 * mm),
+  _tableau(
+    const [2.4, 1.5, 5.4],
+    [
+      [
+        for (final s in ['PDF et page', 'Combien', 'Quoi']) _cel(s, gras: true),
+      ],
+      for (final l in const [
+        ['PDF 1, tout', '1 fois', 'Cartes événements, bonus et missions'],
+        ['PDF 2, page 2', '1 fois', 'Les règles'],
+        ['PDF 2, page 3', '1 par joueur', 'Aide-mémoire et compteurs'],
+        [
+          'PDF 2, pages 4 à 7',
+          '1 par joueur',
+          'Une armée par couleur : verte, sable, bleue, rouge',
+        ],
+        ['PDF 2, pages 8 à 10', '1 fois', 'Explosion, frappes, zone à tenir, fumigènes'],
+        ['PDF 2, page 11', '1 fois', 'Deux réglettes de 80 cm'],
+        ['PDF 2, page 12', '1 fois', 'Jetons'],
+        ['PDF 2, page 13', '1 ou 2 fois', 'Numéros, drapeaux, 2 caisses par feuille'],
+        ['PDF 2, page 14', '1 par joueur', 'La caserne, à garder d\'une partie à l\'autre'],
+        ['PDF 3, pages 1 et 2', '1 fois', 'La campagne en six opérations'],
+        ['PDF 3, pages 3 et 4', '1 fois', 'Le doudou géant, le dé 20 et le dé du doudou'],
+        ['PDF 3, pages 5 à 8', 'à volonté', 'Décor à plier : murets, tentes, maison, tour, sapins'],
+        ['PDF 3, page 9', '1 par joueur', 'Diplôme et médailles'],
+      ])
+        [_cel(l[0], gras: true), _cel(l[1]), _cel(l[2])],
+    ],
+  ),
+  const SizedBox(height: 6 * mm),
+  _bloc('Pour une première partie rapide à deux', const [
+    'PDF 2 : pages 2, 4, 7, 11 et 12. PDF 3 : page 1. Jouez l\'opération « L\'entraînement ».',
+    'Il faut aussi : des figurines, des ciseaux, de la colle, un dé 20 ou deux dés normaux.',
+  ]),
+  const SizedBox(height: 4 * mm),
+  _controle,
+]);
+
 Widget get _regles => _page('Petits Soldats & Véhicules', sousTitre: 'La version sans écran', [
   _bloc('Avant de jouer', const [
     'Chaque joueur prend les cartes d\'armée de sa couleur et choisit 6 à 8 soldats, dont au moins 2 d\'assaut (conseil : 1 sniper et 1 médecin au maximum), puis jusqu\'à 3 véhicules.',
     'Colle un numéro sous chaque figurine et écris-le sur sa carte.',
-    'Pose le décor et 3 ou 4 caisses à découvert. Mélange les trois paquets : événements, bonus, missions.',
+    'Ton camp est la bande de 20 cm le long de ton bord de table. Place-y toute ton armée. Laisse au moins 80 cm entre deux camps.',
+    'Pose le décor et 3 ou 4 caisses à découvert, loin des camps. Mélange les trois paquets : événements, bonus, missions.',
     'Chacun pioche une mission et la garde secrète. Le plus jeune commence.',
-  ]),
+  ], taille: 10.3),
   _bloc('Ton tour', const [
     'Lance le dé 20 : à 16 ou plus, pioche une carte événement. Joue-la quand tu veux. Pas de dé 20 ? Lance 2 dés normaux : à 9 ou plus, tu pioches.',
     'Chaque soldat peut bouger une fois et tirer une fois. Chaque véhicule peut rouler une fois. Mesure avec la réglette.',
     'Pose un jeton « A joué » si tu as peur de te tromper.',
-  ]),
+  ], taille: 10.3),
   _bloc('Tirer', const [
     'La cible doit être à portée et visible. Les dégâts donnent le nombre d\'ennemis éliminés.',
     'Soldat éliminé : couche la figurine et retourne sa carte. S\'il revient en jeu, retourne-la dans l\'autre sens.',
     'En hauteur (livre, coussin, marche) : +20 cm de portée. À couvert derrière un décor ou un véhicule : on ne peut pas être touché.',
     'Terrain difficile (tapis épais, gravier) : on avance deux fois moins loin, sauf en 4x4.',
-  ]),
+  ], taille: 10.3),
   _bloc('Les caisses', const [
     'Un soldat qui passe dessus pioche une carte bonus et la pose sur sa carte. Un seul bonus à la fois ; défausse-le quand il a servi.',
     'L\'adrénaline ne dure que le tour. Enlève la caisse de la table une fois ramassée.',
-  ]),
+  ], taille: 10.3),
   _bloc('Les véhicules', const [
     'Les passagers ne tirent pas et ne peuvent pas être visés. Seul l\'éclaireur peut monter et descendre dans le même tour.',
     'Bélier : foncer sur un ennemi l\'élimine. Pose le jeton « Choc » : 10 cm de moins au tour suivant.',
     'Chaque dégât reçu par un véhicule couvre un rond rouge avec un jeton « Touché ». Quand tout est couvert, il explose : pose le disque « Boum » sous l\'épave. Les passagers et tous ceux qui touchent le disque sont éliminés.',
-  ]),
+  ], taille: 10.3),
   _bloc('Les cartes événements', const [
     'Frappe aérienne : pose la cible. Elle tombe au début de ton prochain tour sur tous ceux qui la touchent encore.',
     'Fumigène : pose le nuage, et retire-le au début de ton prochain tour.',
-    'Radio brouillée : donne le jeton à un adversaire ; ses véhicules ne bougent pas à son prochain tour.',
+    'Embuscade : pendant le tour d\'un adversaire, ton soldat caché derrière un décor tire le premier sur l\'ennemi qui s\'approche.',
+    'Radio brouillée : donne le jeton à un adversaire ; ses véhicules ne bougent pas à son prochain tour. Il rend ensuite le jeton.',
     'Une carte jouée va à la défausse. Paquet vide ? Mélange la défausse.',
-  ]),
+  ], taille: 10.3),
   _bloc('Les missions secrètes', const [
-    'Réussie ? Montre-la aux autres : tu gagnes une carte événement et tu pioches une nouvelle mission. Trop dure ? Tu peux l\'échanger une fois par tour.',
-  ]),
+    'Réussie ? Montre-la aux autres : tu gagnes une carte événement et tu pioches une nouvelle mission. Trop dure ? Tu peux l\'échanger une fois par tour. Mission de véhicule mais plus de véhicule ? Échange-la tout de suite, c\'est gratuit.',
+  ], taille: 10.3),
 ]);
 
 Widget get _aide => _page('Aide-mémoire', sousTitre: '1 point = 10 cm sur la table', [
@@ -797,6 +865,7 @@ Widget get _aide => _page('Aide-mémoire', sousTitre: '1 point = 10 cm sur la ta
   const SizedBox(height: 6 * mm),
   _bloc('Choisissez comment gagner', [
     for (final m in ModeVictoire.values) '${m.nom} : ${m.detail}',
+    'Pour prendre un drapeau, un soldat à pied le touche. S\'il est éliminé, le drapeau reste sur place.',
     'Dans tous les cas, éliminer tous les adversaires fait gagner.',
   ]),
   const SizedBox(height: 2 * mm),
@@ -964,6 +1033,7 @@ void main() {
         'cartes_${i * 4 + k * 2 + 10}': _grille(paquet.sublist(k * 9, k * 9 + 9)),
         'cartes_${i * 4 + k * 2 + 11}': _grille(List.filled(9, dos[nom]!)),
       },
+    'materiel_09': _sommaire,
     'materiel_10': _regles,
     'materiel_11': _aide,
     for (var a = 0; a < 4; a++)
@@ -1066,13 +1136,19 @@ void main() {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             for (var i = 0; i < 2; i++)
-              CustomPaint(painter: _Patron(), size: const Size(69 * mm, 85 * mm)),
+              CustomPaint(painter: const _Patron(), size: const Size(69 * mm, 85 * mm)),
           ],
         ),
       ),
     ]),
     'materiel_22': _caserne,
   };
+
+  pages.addAll(_surprises);
+
+  test('le dé 20 en papier porte chaque numéro une seule fois', () {
+    expect(_facesDe20.expand((f) => f).toList()..sort(), [for (var n = 1; n <= 20; n++) n]);
+  });
 
   for (final e in pages.entries) {
     testWidgets(e.key, (t) async {

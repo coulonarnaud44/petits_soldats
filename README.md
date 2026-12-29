@@ -8,3 +8,4 @@ les cartes et la victoire.
 - Moteur du jeu : `lib/logique/partie.dart`
 - Tests : `flutter test`
 - APK : `flutter build apk --release`
+- Version sans écran à imprimer : dossier `impression/`, refait par `flutter test outils/impression_test.dart` puis `python outils/impression.py`
