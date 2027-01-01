@@ -137,8 +137,9 @@ enum ModeVictoire {
   final String detail;
 }
 
-/// Au début du tour, on pioche une carte si le dé 20 dépasse cette valeur.
-const int seuilDeCarte = 15;
+/// Au début du tour, le joueur lance un vrai dé 20 : à partir de cette valeur,
+/// il ouvre une caisse. Un 20 pile donne en plus une carte événement.
+const int seuilDeCaisse = 15;
 
 /// Mission secrète : les autres joueurs font confiance, comme pour les mesures.
 class Mission {

@@ -100,11 +100,6 @@ class Partie {
 
   /// Vrai tant que le téléphone n'a pas été passé au joueur suivant.
   bool passage = true;
-  Carte? cartePiochee;
-
-  /// Dé 20 du début de tour, `null` si on joue sans cartes. Il est tiré ici et
-  /// enregistré : annuler ou relancer l'appli ne permet pas de le rejouer.
-  int? deCarte;
 
   /// Frappes qui tombent maintenant et véhicules qui viennent d'exploser : les
   /// joueurs doivent désigner les soldats touchés avant de continuer.
@@ -308,14 +303,15 @@ class Partie {
   bool _enVie(int joueur) => soldats.any((s) => s.joueur == joueur && s.vivant);
 
   void _debuterTour() {
-    final hasard = Random(graine + 15485863 * toursJoues);
     passage = true;
-    cartePiochee = null;
-    deCarte = reglages.avecCartes ? hasard.nextInt(20) + 1 : null;
-    if ((deCarte ?? 0) > seuilDeCarte) {
-      cartePiochee = _piocher(joueurActif);
-    }
     _noter('— Tour $tour : ${joueurActif.nom} —');
+  }
+
+  /// Carte gagnée avec un 20 pile au vrai dé.
+  void gagnerCarte(Joueur j) {
+    _piocher(j);
+    sons.add(Son.carte);
+    _noter('${j.nom} gagne une carte.');
   }
 
   Carte _piocher(Joueur j) {
@@ -403,8 +399,6 @@ class Partie {
     'premier': premier,
     'tour': tour,
     'passage': passage,
-    'cartePiochee': cartePiochee?.name,
-    'deCarte': deCarte,
     'frappes': frappesATraiter,
     'explosions': explosionsATraiter,
     'terminee': terminee,
@@ -429,13 +423,10 @@ class Partie {
     p.effets.addAll(liste('effets', Effet.fromJson));
     p.journal.addAll((j['journal'] as List).cast<String>());
     p.explosionsATraiter.addAll((j['explosions'] as List).cast<int>());
-    final carte = j['cartePiochee'] as String?;
     return p
       ..tour = j['tour'] as int
       ..toursJoues = j['toursJoues'] as int? ?? 0
       ..passage = j['passage'] as bool
-      ..cartePiochee = carte == null ? null : Carte.values.byName(carte)
-      ..deCarte = j['deCarte'] as int?
       ..frappesATraiter = j['frappes'] as int
       ..terminee = j['terminee'] as bool
       ..gagnant = j['gagnant'] as int?

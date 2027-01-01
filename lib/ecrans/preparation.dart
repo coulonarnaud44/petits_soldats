@@ -378,10 +378,7 @@ class _EcranPreparationState extends State<EcranPreparation> {
           ),
           SwitchListTile(
             title: const Text('Cartes événements', style: _libelle),
-            subtitle: const Text(
-              'Dé 20 à chaque tour : une carte si plus de $seuilDeCarte',
-              style: _detail,
-            ),
+            subtitle: const Text('Avec un 20 pile au dé, ou une mission réussie', style: _detail),
             value: _reglages.avecCartes,
             onChanged: (v) => setState(() => _reglages.avecCartes = v),
           ),

@@ -1,13 +1,15 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../composants/animations.dart';
 import '../composants/communs.dart';
+import '../composants/ecran_allume.dart';
 import '../composants/figurine.dart';
 import '../composants/insigne.dart';
+import '../composants/tirage.dart';
 import '../composants/tuiles.dart';
+import '../logique/boite.dart';
 import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
@@ -30,36 +32,8 @@ class EcranJeu extends StatefulWidget {
   State<EcranJeu> createState() => _EcranJeuState();
 }
 
-class _EcranJeuState extends State<EcranJeu> {
-  static const _ecran = MethodChannel('petits_soldats/ecran');
-
-  /// Parties affichées : pendant une revanche, la nouvelle s'ouvre avant que
-  /// l'ancienne se ferme.
-  static int _ouvertes = 0;
-
+class _EcranJeuState extends State<EcranJeu> with EcranAllume {
   Session get session => widget.session;
-
-  @override
-  void initState() {
-    super.initState();
-    _ouvertes++;
-    _garderAllume();
-  }
-
-  @override
-  void dispose() {
-    _ouvertes--;
-    _garderAllume();
-    super.dispose();
-  }
-
-  Future<void> _garderAllume() async {
-    try {
-      await _ecran.invokeMethod<void>('garderAllume', _ouvertes > 0);
-    } on MissingPluginException {
-      // Hors Android (tests) : rien à faire
-    }
-  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -206,27 +180,58 @@ class _DialogueDeState extends State<_DialogueDe> {
 
 // --- Passage du téléphone --------------------------------------------------
 
-class _Passage extends StatefulWidget {
+class _Passage extends StatelessWidget {
   const _Passage({super.key, required this.session});
   final Session session;
 
-  @override
-  State<_Passage> createState() => _PassageState();
-}
-
-class _PassageState extends State<_Passage> {
-  bool _deLance = false;
-
-  /// Le résultat n'apparaît que lorsque le dé s'arrête.
-  bool _deArrete = false;
+  /// Le joueur dit ce qu'il a fait au vrai dé : caisse, et carte avec un 20.
+  Future<void> _caisse(BuildContext context, {bool vingt = false}) async {
+    final page = Navigator.of(context).context;
+    final bonus = session.partie.bonusAuHasard();
+    await montrerTirage(page, Surprise(Paquet.bonus, bonus.index));
+    if (!page.mounted) return;
+    final p = session.partie;
+    final id = await ouvrirFeuille<int>(
+      page,
+      Builder(
+        builder: (c) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${bonus.nom} : pour qui ?', style: styleTitre(22)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in p.soldatsDe(p.actif))
+                  if (s.vivant)
+                    TuileChoix.soldat(
+                      p,
+                      s,
+                      key: ValueKey('pour-${s.id}'),
+                      onTap: () => Navigator.pop(c, s.id),
+                    ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (id == null) return;
+    session.agir((p) {
+      p.donnerBonus(p.soldats[id], bonus);
+      if (vingt) p.gagnerCarte(p.joueurActif);
+      p.prendreLaMain();
+    });
+    if (vingt && page.mounted) {
+      await montrerTirage(page, Surprise(Paquet.carte, session.partie.joueurActif.main.last.index));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.session.partie;
+    final p = session.partie;
     final j = p.joueurActif;
-    final carte = p.cartePiochee;
-    final de = p.deCarte;
-    final montre = de == null || _deArrete;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -235,14 +240,12 @@ class _PassageState extends State<_Passage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Garde la fiche à pleine largeur pendant que le dé roule
-              const SizedBox(width: double.infinity),
               Rebond(
                 sauts: 2,
                 child: Figurine(
                   classe: Classe.assaut,
                   couleur: couleurArmee(j.couleur),
-                  taille: _deLance ? 80 : 120,
+                  taille: 120,
                 ),
               ),
               const SizedBox(height: 8),
@@ -272,64 +275,34 @@ class _PassageState extends State<_Passage> {
                 ),
               ],
               const SizedBox(height: 18),
-              if (de != null && !_deLance) ...[
-                const Text(
-                  'Plus de $seuilDeCarte au dé 20 : tu gagnes une carte.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 12),
+              const Text(
+                'Lance ton dé 20. Tu as fait combien\u00A0?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17),
+              ),
+              const SizedBox(height: 12),
+              GrosBouton(
+                'Moins de $seuilDeCaisse : c\'est parti',
+                icone: Icons.play_arrow,
+                couleur: Teintes.cartonSombre,
+                onPressed: () => session.agir((p) => p.prendreLaMain()),
+              ),
+              const SizedBox(height: 10),
+              GrosBouton(
+                p.reglages.avecCartes
+                    ? '$seuilDeCaisse à 19 : une caisse !'
+                    : '$seuilDeCaisse ou plus : une caisse !',
+                icone: Icons.inventory_2,
+                onPressed: () => _caisse(context),
+              ),
+              if (p.reglages.avecCartes) ...[
+                const SizedBox(height: 10),
                 GrosBouton(
-                  'Lancer le dé',
-                  icone: Icons.casino,
-                  onPressed: () => setState(() {
-                    Sons.jouer(Son.de);
-                    _deLance = true;
-                  }),
+                  '20 : une caisse et une carte !',
+                  icone: Icons.star,
+                  couleur: const Color(0xFFF2C14E),
+                  onPressed: () => _caisse(context, vingt: true),
                 ),
-              ] else ...[
-                if (de != null) ...[
-                  DeVingt(
-                    valeur: de,
-                    gagne: carte != null,
-                    onFini: () {
-                      if (carte != null) Sons.jouer(Son.carte);
-                      setState(() => _deArrete = true);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  if (montre && carte == null)
-                    const Text('Pas de carte cette fois.', style: TextStyle(fontSize: 17)),
-                  const SizedBox(height: 14),
-                ],
-                if (montre && carte != null) ...[
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.6, end: 1),
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutBack,
-                    builder: (_, v, w) => Transform.scale(scale: v, child: w),
-                    child: Column(
-                      children: [
-                        Icon(iconeCarte(carte), size: 56, color: Teintes.action),
-                        const SizedBox(height: 6),
-                        Text(carte.nom, textAlign: TextAlign.center, style: styleTitre(24)),
-                        const SizedBox(height: 6),
-                        Text(
-                          carte.detail,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 16, height: 1.35),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                if (montre)
-                  GrosBouton(
-                    'C\'est parti',
-                    icone: Icons.play_arrow,
-                    onPressed: () => widget.session.agir((p) => p.prendreLaMain()),
-                  ),
               ],
             ],
           ),

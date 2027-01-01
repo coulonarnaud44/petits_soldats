@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:petits_soldats/logique/boite.dart';
 import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
@@ -17,6 +18,9 @@ Soldat trouver(Partie p, int joueur, Classe c) =>
     p.soldatsDe(joueur).firstWhere((s) => s.classe == c);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   test('composition : 6 à 8 soldats dont 2 assauts, sniper et médecin conseillés', () {
     final c = ConfigJoueur(couleur: 0, equipe: 0);
     expect(c.totalSoldats, 6);
@@ -54,24 +58,55 @@ void main() {
     expect(p.frappesATraiter, 0);
   });
 
-  test('dé 20 : une carte seulement au-dessus de 15, environ 1 tour sur 4', () {
+  test('20 au vrai dé : une carte ; le tour seul n\'en donne pas', () {
     final p = creer();
-    final vus = <int>{};
-    var cartes = 0;
-    for (var i = 0; i < 2000; i++) {
-      final suivant = p.joueurs[1 - p.actif];
-      final avant = suivant.main.length;
+    for (var i = 0; i < 50; i++) {
       p.finirTour();
-      vus.add(p.deCarte!);
-      expect(p.cartePiochee != null, p.deCarte! > 15);
-      expect(suivant.main.length - avant, p.deCarte! > 15 ? 1 : 0);
-      if (p.cartePiochee != null) cartes++;
     }
-    expect(vus.length, 20);
-    expect(cartes, inInclusiveRange(400, 600));
-    final sans = creer(reglages: Reglages(avecCartes: false));
-    expect(sans.deCarte, isNull);
-    expect(sans.cartePiochee, isNull);
+    expect(p.joueurs.every((j) => j.main.isEmpty), isTrue);
+    p.gagnerCarte(p.joueurActif);
+    expect(p.joueurActif.main, hasLength(1));
+  });
+
+  test('boîte : chaque paquet sort en entier avant d\'être remélangé', () {
+    final b = Boite(hasard: Random(3));
+    for (final paquet in Paquet.values) {
+      for (var tour = 0; tour < 3; tour++) {
+        final sortis = <int, int>{};
+        for (var i = 0; i < paquet.sortes * paquet.exemplaires; i++) {
+          final n = b.tirer(paquet).numero;
+          sortis[n] = (sortis[n] ?? 0) + 1;
+        }
+        expect(sortis.length, paquet.sortes);
+        expect(sortis.values.toSet(), {paquet.exemplaires});
+      }
+    }
+    expect(b.historique, hasLength(Boite.historiqueMax));
+  });
+
+  test('boîte : missions toutes différentes, gardées, et deux armées au moins', () {
+    final b = Boite(hasard: Random(5));
+    [1, 2, 4, 5].forEach(b.basculerArmee);
+    for (var i = 0; i < 200; i++) {
+      final avant = b.missionDe(i % 6);
+      expect(b.changerMission(i % 6), isNot(avant));
+      expect(b.missionsEnCours.values.toSet().length, b.missionsEnCours.length);
+    }
+    [0, 1, 2, 3, 4, 5].forEach(b.basculerArmee);
+    expect(b.armees, hasLength(2));
+    expect(b.armees, containsAll(b.missionsEnCours.keys));
+  });
+
+  test('boîte : relue à l\'identique, et neuve si la sauvegarde est abîmée', () async {
+    SharedPreferences.setMockInitialValues({});
+    final b = Boite(hasard: Random(1))
+      ..tirer(Paquet.bonus)
+      ..tirer(Paquet.theatre)
+      ..missionDe(0);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(jsonEncode((await Boite.lire()).toJson()), jsonEncode(b.toJson()));
+    await (await SharedPreferences.getInstance()).setString('boite', '{"paquets":3}');
+    expect((await Boite.lire()).armees, {0, 3});
   });
 
   test('adrénaline : un tour, ou permanente selon le réglage', () {
@@ -234,15 +269,16 @@ void main() {
     }
   });
 
-  test('annuler ne permet pas de rejouer le dé ni la caisse', () {
+  test('annuler ne permet pas de rejouer la caisse ni la carte', () {
     for (var graine = 0; graine < 30; graine++) {
       final p = creer(graine: graine);
       final avant = jsonEncode(p.toJson());
       p.finirTour();
       final q = Partie.fromJson(jsonDecode(avant) as Json)..finirTour();
-      expect(q.deCarte, p.deCarte);
-      expect(q.cartePiochee, p.cartePiochee);
       expect(q.bonusAuHasard(), p.bonusAuHasard());
+      p.gagnerCarte(p.joueurActif);
+      q.gagnerCarte(q.joueurActif);
+      expect(q.joueurActif.main, p.joueurActif.main);
     }
   });
 

@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
 import '../composants/insigne.dart';
+import '../composants/tirage.dart';
+import '../logique/boite.dart';
 import '../logique/caserne.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
@@ -46,10 +48,9 @@ const _gras = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
 const _texte = TextStyle(fontSize: 15, height: 1.35);
 
 class _Action extends StatelessWidget {
-  const _Action(this.icone, this.titre, {this.detail, required this.onTap});
+  const _Action(this.icone, this.titre, {required this.onTap});
   final IconData icone;
   final String titre;
-  final String? detail;
   final VoidCallback onTap;
 
   @override
@@ -57,7 +58,6 @@ class _Action extends StatelessWidget {
     contentPadding: const EdgeInsets.symmetric(horizontal: 4),
     leading: Icon(icone, size: 28, color: Teintes.table),
     title: Text(titre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-    subtitle: detail == null ? null : Text(detail!, style: const TextStyle(fontSize: 14)),
     onTap: onTap,
   );
 }
@@ -165,27 +165,9 @@ class FeuilleSoldat extends StatelessWidget {
   Future<void> _caisse(BuildContext context) async {
     final page = Navigator.of(context).context;
     Navigator.pop(context);
-    final bonus = await ouvrirFeuille<Bonus>(
-      page,
-      Builder(
-        builder: (c) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Caisse de ravitaillement', style: styleTitre(22)),
-            const SizedBox(height: 12),
-            GrosBouton(
-              'Au hasard',
-              icone: Icons.casino,
-              onPressed: () => Navigator.pop(c, session.partie.bonusAuHasard()),
-            ),
-            const SizedBox(height: 8),
-            for (final b in Bonus.values)
-              _Action(iconeBonus(b), b.nom, detail: b.detail, onTap: () => Navigator.pop(c, b)),
-          ],
-        ),
-      ),
-    );
-    if (bonus == null || !page.mounted) return;
+    final bonus = session.partie.bonusAuHasard();
+    await montrerTirage(page, Surprise(Paquet.bonus, bonus.index));
+    if (!page.mounted) return;
     agirEtAnnoncer(page, session, (p) => p.donnerBonus(p.soldats[id], bonus));
   }
 
@@ -450,6 +432,12 @@ class FeuilleMission extends StatelessWidget {
             final page = Navigator.of(context).context;
             Navigator.pop(context);
             agirEtAnnoncer(page, session, (p) => p.reussirMission(p.joueurActif));
+            if (session.partie.reglages.avecCartes) {
+              montrerTirage(
+                page,
+                Surprise(Paquet.carte, session.partie.joueurActif.main.last.index),
+              );
+            }
           },
         ),
         const SizedBox(height: 6),

@@ -378,9 +378,9 @@ class _PatronDe20 extends CustomPainter {
     void face(List<Offset> s, int n) {
       final centre = (s[0] + s[1] + s[2]) / 3;
       final forme = Path()..addPolygon(s, true);
-      // Les faces qui font piocher une carte sont en orange
+      // Les faces qui font ouvrir une caisse sont en orange
       c
-        ..drawPath(forme, _plein(n > seuilDeCarte ? const Color(0xFFF6C9A6) : Colors.white))
+        ..drawPath(forme, _plein(n >= seuilDeCaisse ? const Color(0xFFF6C9A6) : Colors.white))
         ..drawPath(forme, _trait(Teintes.encre, 1.6));
       _ecrireAuCentre(c, n == 6 || n == 9 ? '$n.' : '$n', _titre(19), centre);
     }
@@ -402,7 +402,7 @@ Widget get _pageDes => _page('Les dés à plier', [
   _bloc('Le dé 20', const [
     'Découpe le contour avec les languettes grises. Marque tous les plis avec une règle.',
     'Colle d\'abord les 5 pointes du haut, puis ferme le tour, et finis par les 5 pointes du bas.',
-    'Les faces orange (16 à 20) font piocher une carte. Un dé en papier est moins juste qu\'un vrai : il dépanne.',
+    'Les faces orange (15 à 20) font ouvrir une caisse. Un dé en papier est moins juste qu\'un vrai : il dépanne.',
   ]),
   const SizedBox(height: 4 * mm),
   Center(

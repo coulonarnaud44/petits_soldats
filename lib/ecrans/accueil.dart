@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../composants/animations.dart';
 import '../composants/communs.dart';
 import '../composants/figurine.dart';
+import '../logique/boite.dart';
 import '../logique/modeles.dart';
 import '../logique/partie.dart';
 import '../logique/session.dart';
@@ -12,6 +13,7 @@ import 'caserne.dart';
 import 'jeu.dart';
 import 'preparation.dart';
 import 'regles.dart';
+import 'table.dart';
 
 /// Prévient l'accueil quand on y revient, quel que soit le chemin suivi.
 final suiviEcrans = RouteObserver<ModalRoute<void>>();
@@ -56,6 +58,11 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
 
   Future<void> _ouvrir(Widget ecran) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+
+  Future<void> _table() async {
+    final boite = await Boite.lire();
+    if (mounted) await _ouvrir(EcranTable(boite: boite));
+  }
 
   Future<void> _nouvelle() async {
     if (_enCours != null &&
@@ -137,18 +144,37 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
                       ),
                       Column(
                         children: [
+                          GrosBouton(
+                            'Jouer sur la table',
+                            icone: Icons.inventory_2,
+                            onPressed: _table,
+                          ),
+                          const SizedBox(height: 12),
+                          GrosBouton(
+                            'Règles en bref',
+                            icone: Icons.menu_book,
+                            couleur: Teintes.carton,
+                            onPressed: () => _ouvrir(const EcranRegles()),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Avec l\'appli qui compte tout',
+                            style: TextStyle(color: Teintes.cartonSombre, fontSize: 16),
+                          ),
+                          const SizedBox(height: 8),
                           if (p != null) ...[
                             GrosBouton(
                               'Reprendre : tour ${p.tour}, à ${p.joueurActif.nom}',
                               icone: Icons.play_arrow,
+                              couleur: Teintes.carton,
                               onPressed: () => _ouvrir(EcranJeu(session: Session(p))),
                             ),
                             const SizedBox(height: 12),
                           ],
                           GrosBouton(
-                            'Nouvelle partie',
+                            'Partie suivie',
                             icone: Icons.add,
-                            couleur: p == null ? Teintes.action : Teintes.carton,
+                            couleur: Teintes.carton,
                             onPressed: _nouvelle,
                           ),
                           const SizedBox(height: 12),
@@ -157,13 +183,6 @@ class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
                             icone: Icons.military_tech,
                             couleur: Teintes.carton,
                             onPressed: () => _ouvrir(const EcranCaserne()),
-                          ),
-                          const SizedBox(height: 12),
-                          GrosBouton(
-                            'Règles du jeu',
-                            icone: Icons.menu_book,
-                            couleur: Teintes.carton,
-                            onPressed: () => _ouvrir(const EcranRegles()),
                           ),
                         ],
                       ),

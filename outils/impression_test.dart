@@ -796,7 +796,7 @@ Widget get _regles => _page('Petits Soldats & Véhicules', sousTitre: 'La versio
     'Chacun pioche une mission et la garde secrète. Le plus jeune commence.',
   ], taille: 10.3),
   _bloc('Ton tour', const [
-    'Lance le dé 20 : à 16 ou plus, pioche une carte événement. Joue-la quand tu veux. Pas de dé 20 ? Lance 2 dés normaux : à 9 ou plus, tu pioches.',
+    'Lance le dé 20 : à 15 ou plus, pioche une carte bonus et donne-la à un de tes soldats. Un 20 pile ? Pioche en plus une carte événement, à jouer quand tu veux. Pas de dé 20 ? Lance 2 dés normaux : 9 ou plus pour le bonus, double six pour les deux.',
     'Chaque soldat peut bouger une fois et tirer une fois. Chaque véhicule peut rouler une fois. Mesure avec la réglette.',
     'Pose un jeton « A joué » si tu as peur de te tromper.',
   ], taille: 10.3),
