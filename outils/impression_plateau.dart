@@ -471,17 +471,14 @@ Widget get _pageReglesPlateau => _page(
 );
 
 /// Une case seule pour la légende ; le pont est montré avec l'eau de chaque côté.
-Widget _legende(_Terrain t) {
+Widget _legende(_Terrain t, [double cote = 12 * mm]) {
   final lettre = _lettres.entries.firstWhere((e) => e.value == t).key;
   final rangees = switch (t) {
     _Terrain.route => ['.r.', '.r.', '.r.'],
     _Terrain.pont => ['.r.', 'EBE', '.r.'],
     _ => [lettre],
   };
-  return CustomPaint(
-    painter: _PeintrePlateau(rangees, 3, sorties: false),
-    size: const Size.square(12 * mm),
-  );
+  return CustomPaint(painter: _PeintrePlateau(rangees, 3, sorties: false), size: Size.square(cote));
 }
 
 Widget get _pageChoixPlateau => _page(

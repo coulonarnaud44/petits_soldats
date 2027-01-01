@@ -16,6 +16,7 @@ import 'package:petits_soldats/theme.dart';
 
 import '../test/outils/police_roboto.dart';
 
+part 'impression_notice.dart';
 part 'impression_plateau.dart';
 part 'impression_surprises.dart';
 
@@ -730,7 +731,7 @@ Widget _cel(String s, {bool gras = false}) =>
 Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de service', [
   _bloc('Les réglages', const [
     'Format A4, taille réelle ou 100 %, jamais « ajuster à la page ». Contrôle le trait de 10 cm.',
-    'Cartes (PDF 1) : recto verso, bord long. Les autres PDF : recto seul.',
+    'Cartes et notices (PDF 1 et 5) : recto verso, bord long. Les autres PDF : recto seul.',
     'Papier épais, 160 à 200 g, pour les cartes et le décor. Papier normal pour les règles et la caserne.',
   ]),
   const SizedBox(height: 2 * mm),
@@ -759,6 +760,7 @@ Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de
         ['PDF 3, pages 4 à 7', 'à volonté', 'Décor à plier : murets, tentes, maison, tour, sapins'],
         ['PDF 3, page 8', '1 par joueur', 'Diplôme et médailles'],
         ['PDF 4, au choix', '1 fois', '10 plateaux à cases à assembler : remplacent les réglettes'],
+        ['PDF 5, tout', '1 fois', 'Les notices des joueurs : une feuille pour quatre'],
       ])
         [_cel(l[0], gras: true), _cel(l[1]), _cel(l[2])],
     ],
@@ -1131,7 +1133,8 @@ void main() {
 
   pages
     ..addAll(_surprises)
-    ..addAll(_plateau);
+    ..addAll(_plateau)
+    ..addAll(_notice);
 
   test('le dé 20 en papier porte chaque numéro une seule fois', () {
     expect(_facesDe20.expand((f) => f).toList()..sort(), [for (var n = 1; n <= 20; n++) n]);
