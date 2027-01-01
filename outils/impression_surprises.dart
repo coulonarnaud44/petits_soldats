@@ -1,6 +1,6 @@
 part of 'impression_test.dart';
 
-// Troisième PDF : campagne, doudou géant, dés, décor à plier et récompenses.
+// Troisième PDF : campagne, dé 20, décor à plier et récompenses.
 
 const _bleu = Color(0xFF2F6DAB);
 const _bois = Color(0xFF9A6B2F);
@@ -117,17 +117,19 @@ const _campagne = [
     ],
   ),
   _Operation(
-    'Le doudou géant',
-    'Le sol tremble. Une ombre énorme... et toute douce. Les ennemis d\'hier font équipe !',
-    'Tous les joueurs ensemble contre une peluche. Pose-la au centre et prends la page '
-        '« Le doudou géant ».',
-    'Endormez le doudou avant qu\'il n\'attrape tout le monde.',
+    'La grande bataille',
+    'Toutes les armées sont là. C\'est aujourd\'hui que tout se joue !',
+    'Armées complètes : 8 soldats et 3 véhicules chacun, avec missions et cartes. Chaque joueur '
+        'commence avec une carte événement et un bonus pour le soldat de son choix.',
+    'Élimine tous les autres, ou garde le plus de soldats en vie après 10 tours.',
     [
-      (Icons.pets, 0.5, 0.5, _bois),
-      (Icons.park, 0.28, 0.25, _camp1),
-      (Icons.park, 0.72, 0.75, _camp1),
-      (Icons.inventory_2, 0.28, 0.8, _bois),
-      (Icons.inventory_2, 0.72, 0.2, _bois),
+      (Icons.castle, 0.5, 0.5, _bois),
+      (Icons.park, 0.3, 0.22, _camp1),
+      (Icons.park, 0.7, 0.78, _camp1),
+      (Icons.inventory_2, 0.3, 0.78, _bois),
+      (Icons.inventory_2, 0.7, 0.22, _bois),
+      (Icons.terrain, 0.5, 0.15, _bleu),
+      (Icons.terrain, 0.5, 0.85, _bleu),
     ],
   ),
 ];
@@ -208,144 +210,6 @@ Widget _pageCampagne(int debut) => _page(
   [for (var i = debut; i < debut + 3; i++) _fiche(i + 1, _campagne[i])],
 );
 
-// --- Le doudou géant --------------------------------------------------------------------
-
-/// Ce que fait le doudou à son tour, face par face du dé.
-const _actionsDoudou = [
-  (Icons.bedtime, 'Il bâille', 'Il ne fait rien. Ouf !'),
-  (
-    Icons.directions_walk,
-    'Il marche',
-    'Il avance de 20 cm vers le soldat le plus proche et écrase tout sur son passage.',
-  ),
-  (
-    Icons.directions_walk,
-    'Il marche',
-    'Il avance de 20 cm vers le soldat le plus proche et écrase tout sur son passage.',
-  ),
-  (Icons.keyboard_double_arrow_up, 'Il bondit', 'Pareil, mais il avance de 40 cm.'),
-  (
-    Icons.brightness_high,
-    'Il tape du pied',
-    'Pose le disque « Boum » contre lui, du côté du soldat le plus proche.',
-  ),
-  (
-    Icons.favorite,
-    'Gros câlin',
-    'Il attrape le soldat le plus proche, à 30 cm au maximum. Un ami qui touche le doudou le libère.',
-  ),
-];
-
-class _Doudou extends CustomPainter {
-  @override
-  void paint(Canvas c, Size t) {
-    c.scale(t.width / 100);
-    const poil = Color(0xFFC08A52);
-    const clair = Color(0xFFEBCFA6);
-    final bord = _trait(const Color(0xFF6B4520), 2.2);
-    void rond(double x, double y, double rx, double ry, Color teinte) {
-      final r = Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2);
-      c
-        ..drawOval(r, _plein(teinte))
-        ..drawOval(r, bord);
-    }
-
-    for (final x in [28.0, 72.0]) {
-      rond(x, 14, 11, 11, poil);
-      rond(x, 14, 5.5, 5.5, clair);
-    }
-    rond(15, 68, 10, 15, poil);
-    rond(85, 68, 10, 15, poil);
-    rond(50, 78, 30, 27, poil);
-    rond(50, 80, 18, 17, clair);
-    rond(29, 103, 13, 10, poil);
-    rond(71, 103, 13, 10, poil);
-    rond(50, 34, 30, 26, poil);
-    rond(50, 43, 13, 10, clair);
-    for (final x in [38.0, 62.0]) {
-      c.drawCircle(Offset(x, 29), 3.6, _plein(Teintes.encre));
-      c.drawCircle(Offset(x + 1.2, 27.8), 1.2, _plein(Colors.white));
-    }
-    c
-      ..drawOval(const Rect.fromLTRB(46, 37, 54, 42), _plein(Teintes.encre))
-      ..drawArc(const Rect.fromLTRB(44, 40, 56, 50), 0.3, pi - 0.6, false, bord);
-  }
-
-  @override
-  bool shouldRepaint(_Doudou a) => false;
-}
-
-Widget
-get _pageDoudou => _page('Le doudou géant', sousTitre: 'Tous ensemble contre une peluche !', [
-  Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 3 * mm),
-        child: CustomPaint(painter: _Doudou(), size: const Size(44 * mm, 50 * mm)),
-      ),
-      const SizedBox(width: 5 * mm),
-      Expanded(
-        child: _bloc('Préparer', const [
-          'Pose une vraie peluche au centre de la table. Chaque joueur prend 6 soldats et 1 véhicule, au bord.',
-          'Pas de missions secrètes. Les caisses et les cartes événements restent.',
-          'Après le tour de CHAQUE joueur, le doudou joue : lance son dé.',
-        ]),
-      ),
-    ],
-  ),
-  _tableau(
-    const [0.7, 2, 6],
-    [
-      [
-        for (final s in ['Dé', 'Action', 'Effet']) _cel(s, gras: true),
-      ],
-      for (final (i, (icone, nom, effet)) in _actionsDoudou.indexed)
-        [
-          Text('${i + 1}', style: _titre(13)),
-          Row(
-            children: [
-              Icon(icone, size: 5.5 * mm, color: _bois),
-              const SizedBox(width: 1.5 * mm),
-              _cel(nom, gras: true),
-            ],
-          ),
-          _cel(effet),
-        ],
-    ],
-  ),
-  const SizedBox(height: 4 * mm),
-  _bloc('Se battre', const [
-    'Quand le doudou avance, il va jusqu\'au bout. Chaque soldat touché est éliminé, chaque véhicule touché prend 1 dégât.',
-    'Restez éparpillés, et reculez après avoir tiré !',
-    'Chaque dégât lui enlève 1 énergie. Un bélier lui en enlève 2, une frappe aérienne qui le touche 5.',
-    'Fumigène : pose le nuage sur lui, il passe son prochain tour. Radio brouillée : pareil, il écoute de la musique.',
-    'Embuscade : un de tes soldats tire pendant le tour du doudou.',
-    'Plus d\'énergie ? Il s\'endort et vous avez gagné. Plus un seul soldat debout ? Le doudou a gagné... et il a droit à un câlin.',
-  ]),
-  Text('Son énergie', style: _titre(13, Teintes.danger)),
-  Text(
-    'Une ligne par joueur : barre les autres. Coche un cœur par dégât. Pour les plus petits, barre aussi '
-    '2 cœurs par ligne. Pour les champions, ajoutes-en 2 par joueur.',
-    style: _t(10),
-  ),
-  const SizedBox(height: 2 * mm),
-  for (var ligne = 0; ligne < 4; ligne++)
-    Padding(
-      padding: const EdgeInsets.only(bottom: 1.2 * mm),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 26 * mm,
-            child: Text('Joueur ${ligne + 1}', style: _titre(12)),
-          ),
-          for (var i = 0; i < _energieDoudou; i++)
-            const Icon(Icons.favorite_border, size: 13 * mm, color: Teintes.danger),
-        ],
-      ),
-    ),
-]);
-
 // --- Dés en papier ----------------------------------------------------------------------
 
 /// Numéros du dé 20 : rangée du haut, milieu pointe en bas, milieu pointe en
@@ -398,7 +262,7 @@ class _PatronDe20 extends CustomPainter {
   bool shouldRepaint(_PatronDe20 a) => false;
 }
 
-Widget get _pageDes => _page('Les dés à plier', [
+Widget get _pageDes => _page('Le dé à plier', [
   _bloc('Le dé 20', const [
     'Découpe le contour avec les languettes grises. Marque tous les plis avec une règle.',
     'Colle d\'abord les 5 pointes du haut, puis ferme le tour, et finis par les 5 pointes du bas.',
@@ -409,17 +273,6 @@ Widget get _pageDes => _page('Les dés à plier', [
     child: CustomPaint(
       painter: _PatronDe20(),
       size: Size(5.5 * _PatronDe20.arete, 3 * _PatronDe20.hauteur),
-    ),
-  ),
-  const SizedBox(height: 9 * mm),
-  _bloc('Le dé du doudou', const [
-    'Il remplace un dé normal : les dessins sont ceux du tableau « Le doudou géant ». Plie et colle comme une caisse.',
-  ]),
-  const SizedBox(height: 2 * mm),
-  Center(
-    child: CustomPaint(
-      painter: _Patron(icones: [for (final (i, _, _) in _actionsDoudou) i]),
-      size: const Size(69 * mm, 85 * mm),
     ),
   ),
 ]);
@@ -803,7 +656,7 @@ Widget get _pageRecompenses => Padding(
               Text('remis à', style: _t(13)),
               Text('..............................................................', style: _t(15)),
               Text(
-                'qui a terminé les six opérations de la campagne\net endormi le doudou géant.',
+                'qui a terminé les six opérations de la campagne\navec courage et bonne humeur.',
                 textAlign: TextAlign.center,
                 style: _t(13),
               ),
@@ -836,11 +689,10 @@ Widget get _pageRecompenses => Padding(
 Map<String, Widget> get _surprises => {
   'surprises_10': _pageCampagne(0),
   'surprises_11': _pageCampagne(3),
-  'surprises_12': _pageDoudou,
-  'surprises_13': _pageDes,
-  'surprises_14': _pageMurets,
-  'surprises_15': _pageTentes,
-  'surprises_16': _pageBatiments,
-  'surprises_17': _pageForet,
-  'surprises_18': _pageRecompenses,
+  'surprises_12': _pageDes,
+  'surprises_13': _pageMurets,
+  'surprises_14': _pageTentes,
+  'surprises_15': _pageBatiments,
+  'surprises_16': _pageForet,
+  'surprises_17': _pageRecompenses,
 };

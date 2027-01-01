@@ -16,11 +16,8 @@ import 'package:petits_soldats/theme.dart';
 
 import '../test/outils/police_roboto.dart';
 
+part 'impression_plateau.dart';
 part 'impression_surprises.dart';
-
-/// Énergie du doudou géant pour chaque joueur. Simulé : environ une victoire
-/// sur deux pour une équipe moyenne, sans compter les cartes et les bonus.
-const _energieDoudou = 8;
 
 /// Un millimètre sur le papier.
 const mm = 4.0;
@@ -620,10 +617,7 @@ Widget _drapeau(Color teinte) => Container(
 
 /// Patron d'une petite caisse en volume, faces de 2 cm.
 class _Patron extends CustomPainter {
-  const _Patron({this.icones});
-
-  /// Avec des icônes, le patron devient un dé à images.
-  final List<IconData>? icones;
+  const _Patron();
 
   @override
   void paint(Canvas c, Size t) {
@@ -653,21 +647,11 @@ class _Patron extends CustomPainter {
       patte(Offset(bordX, f), Offset(bordX, 2 * f), dehors);
     }
     patte(const Offset(f, 4 * f), const Offset(2 * f, 4 * f), bas);
-    for (final (i, (x, y)) in [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (1, 3)].indexed) {
+    for (final (x, y) in [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (1, 3)]) {
       final r = Rect.fromLTWH(x * f, y * f, f, f);
       c
-        ..drawRect(r, Paint()..color = icones == null ? const Color(0xFFE2C48F) : Colors.white)
+        ..drawRect(r, Paint()..color = const Color(0xFFE2C48F))
         ..drawRect(r, bord);
-      if (icones != null) {
-        final icone = icones![i];
-        _ecrireAuCentre(
-          c,
-          String.fromCharCode(icone.codePoint),
-          TextStyle(fontFamily: icone.fontFamily, fontSize: 13 * mm, color: _bois),
-          r.center,
-        );
-        continue;
-      }
       final planche = Paint()
         ..color = const Color(0xFF9A6B2F)
         ..style = PaintingStyle.stroke
@@ -746,7 +730,7 @@ Widget _cel(String s, {bool gras = false}) =>
 Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de service', [
   _bloc('Les réglages', const [
     'Format A4, taille réelle ou 100 %, jamais « ajuster à la page ». Contrôle le trait de 10 cm.',
-    'Cartes (PDF 1) : recto verso, bord long. Les deux autres PDF : recto seul.',
+    'Cartes (PDF 1) : recto verso, bord long. Les autres PDF : recto seul.',
     'Papier épais, 160 à 200 g, pour les cartes et le décor. Papier normal pour les règles et la caserne.',
   ]),
   const SizedBox(height: 2 * mm),
@@ -771,9 +755,10 @@ Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de
         ['PDF 2, page 13', '1 ou 2 fois', 'Numéros, drapeaux, 2 caisses par feuille'],
         ['PDF 2, page 14', '1 par joueur', 'La caserne, à garder d\'une partie à l\'autre'],
         ['PDF 3, pages 1 et 2', '1 fois', 'La campagne en six opérations'],
-        ['PDF 3, pages 3 et 4', '1 fois', 'Le doudou géant, le dé 20 et le dé du doudou'],
-        ['PDF 3, pages 5 à 8', 'à volonté', 'Décor à plier : murets, tentes, maison, tour, sapins'],
-        ['PDF 3, page 9', '1 par joueur', 'Diplôme et médailles'],
+        ['PDF 3, page 3', '1 fois', 'Le dé 20 en papier'],
+        ['PDF 3, pages 4 à 7', 'à volonté', 'Décor à plier : murets, tentes, maison, tour, sapins'],
+        ['PDF 3, page 8', '1 par joueur', 'Diplôme et médailles'],
+        ['PDF 4, tout', '1 fois', 'Plateau à cases, 12 feuilles : remplace les réglettes'],
       ])
         [_cel(l[0], gras: true), _cel(l[1]), _cel(l[2])],
     ],
@@ -1144,7 +1129,9 @@ void main() {
     'materiel_22': _caserne,
   };
 
-  pages.addAll(_surprises);
+  pages
+    ..addAll(_surprises)
+    ..addAll(_plateau);
 
   test('le dé 20 en papier porte chaque numéro une seule fois', () {
     expect(_facesDe20.expand((f) => f).toList()..sort(), [for (var n = 1; n <= 20; n++) n]);

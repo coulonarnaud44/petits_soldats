@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ecrans/accueil.dart';
+import 'logique/plateau.dart';
 import 'logique/sons.dart';
+import 'logique/voix.dart';
 import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Sons.charger();
+  Voix.charger();
+  Plateau.charger();
 
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([

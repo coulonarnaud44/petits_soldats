@@ -5,6 +5,7 @@ import '../composants/figurine.dart';
 import '../composants/tirage.dart';
 import '../logique/boite.dart';
 import '../logique/modeles.dart';
+import '../logique/plateau.dart';
 import '../theme.dart';
 
 /// Les règles, de la plus courte à la plus complète : un résumé à lire en une
@@ -37,7 +38,7 @@ class EcranRegles extends StatelessWidget {
   static Widget _liste(List<Widget> contenu) =>
       ListView(padding: const EdgeInsets.all(12), children: contenu);
 
-  static final _bref = _liste([
+  static Widget get _bref => _liste([
     _section('À ton tour', const [
       _Etape(
         Icons.casino,
@@ -64,8 +65,8 @@ class EcranRegles extends StatelessWidget {
         'Il explose : tous ceux qui sont collés à lui sont éliminés.',
       ),
     ]),
-    _section('Pour commencer', const [
-      _Etape(
+    _section('Pour commencer', [
+      const _Etape(
         Icons.groups,
         '6 à 8 soldats chacun',
         'Dont au moins 2 d\'assaut. Et jusqu\'à 3 véhicules.',
@@ -73,10 +74,12 @@ class EcranRegles extends StatelessWidget {
       _Etape(
         Icons.straighten,
         'Chacun son camp',
-        'Une bande de 20 cm à ton bord de table, à 80 cm au moins des autres camps.',
+        Plateau.enCases.value
+            ? 'La rangée de cases devant toi, au bord du plateau.'
+            : 'Une bande de 20 cm à ton bord de table, à 80 cm au moins des autres camps.',
       ),
-      _Etape(Icons.inventory_2, '3 ou 4 caisses', 'Posées à découvert, au milieu.'),
-      _Etape(
+      const _Etape(Icons.inventory_2, '3 ou 4 caisses', 'Posées à découvert, au milieu.'),
+      const _Etape(
         Icons.emoji_events,
         'Pour gagner',
         'Élimine tous les autres, ou choisissez un autre but.',
@@ -84,7 +87,7 @@ class EcranRegles extends StatelessWidget {
     ]),
   ]);
 
-  static final _chiffres = _liste([
+  static Widget get _chiffres => _liste([
     _section('Les soldats', [
       _legende(const [
         (Icons.directions_run, 'avance'),
@@ -126,7 +129,7 @@ class EcranRegles extends StatelessWidget {
             Icon(icone, size: 20, color: teinte),
             const SizedBox(width: 4),
             Text(
-              texte,
+              Plateau.dire(texte),
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: teinte),
             ),
           ],
@@ -148,14 +151,14 @@ class EcranRegles extends StatelessWidget {
                 const SizedBox(height: 4),
                 _valeurs(valeurs, Teintes.encre),
                 const SizedBox(height: 4),
-                Text(detail, style: const TextStyle(fontSize: 15, height: 1.3)),
+                Text(Plateau.dire(detail), style: const TextStyle(fontSize: 15, height: 1.3)),
               ],
             ),
           ),
         ],
       );
 
-  static final _details = _liste([
+  static Widget get _details => _liste([
     _section('Les soldats', [
       const Text(
         'Escouade de 6 à 8 soldats, avec au moins 2 soldats d\'assaut. '
@@ -282,7 +285,7 @@ class EcranRegles extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(titre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            Text(texte, style: const TextStyle(fontSize: 15, height: 1.35)),
+            Text(Plateau.dire(texte), style: const TextStyle(fontSize: 15, height: 1.35)),
           ],
         ),
       ),
@@ -311,7 +314,7 @@ class _Etape extends StatelessWidget {
           children: [
             Text(titre, style: styleTitre(18)),
             const SizedBox(height: 2),
-            Text(texte, style: const TextStyle(fontSize: 16, height: 1.3)),
+            Text(Plateau.dire(texte), style: const TextStyle(fontSize: 16, height: 1.3)),
           ],
         ),
       ),

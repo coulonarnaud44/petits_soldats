@@ -6,6 +6,7 @@ import 'package:petits_soldats/logique/boite.dart';
 import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
+import 'package:petits_soldats/logique/plateau.dart';
 import 'package:petits_soldats/logique/sons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -142,6 +143,70 @@ void main() {
     expect(b.cartes, isEmpty);
     expect(b.historique.any((s) => s.perso != null), isFalse);
     expect(b.missionsEnCours, isEmpty);
+  });
+
+  test('tour de table : effets arrêtés au bon moment, rien après le dernier tour', () {
+    final b = Boite(hasard: Random(4))
+      ..choisirBut(ModeVictoire.tours)
+      ..reglerCible(20)
+      ..poser(Surprise(Paquet.carte, Carte.frappe.index), 0);
+    Surprise? avant;
+    for (var t = 1; t < 20; t++) {
+      expect(b.tour, t);
+      final r = b.finirTour();
+      expect(r.finis.map((s) => s.numero), [if (avant?.dure ?? false) avant!.numero]);
+      expect(b.enCours.where((e) => e.armee == null).length, r.surprise!.dure ? 1 : 0);
+      avant = r.surprise;
+    }
+    expect(b.finirTour().surprise, isNull);
+    expect(b.tour, 20);
+    // La frappe attend le tour de son joueur, pas la fin du tour de table
+    expect(b.enCours.single.surprise.carte, Carte.frappe);
+  });
+
+  test('table : zone, véhicules, sauvegarde et nouvelle partie', () async {
+    final b = Boite(hasard: Random(4))..choisirBut(ModeVictoire.zone);
+    expect([b.tenirZone(0), b.tenirZone(0)], [false, false]);
+    b.perdreZone(0);
+    expect([b.tenirZone(0), b.tenirZone(0), b.tenirZone(0)], [false, false, true]);
+    for (var i = 0; i < 5; i++) {
+      b.ajouterVehicule(3, TypeVehicule.voiture);
+    }
+    expect(b.vehicules, hasLength(3));
+    final v = b.vehicules.first;
+    expect(
+      [b.toucherVehicule(v), b.toucherVehicule(v), b.toucherVehicule(v)],
+      [false, true, false],
+    );
+    b
+      ..reparerVehicule(v)
+      ..garder(const Surprise(Paquet.carte, 2), 3)
+      ..poser(const Surprise(Paquet.carte, 0), 0);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(jsonEncode((await Boite.lire()).toJson()), jsonEncode(b.toJson()));
+    b.ranger();
+    expect([b.tour, b.zone, b.gardees, b.enCours, b.vehicules.first.degats], [1, {}, [], [], 0]);
+    expect(b.vehicules, hasLength(3));
+    b
+      ..garder(const Surprise(Paquet.carte, 2), 3)
+      ..basculerArmee(1)
+      ..basculerArmee(3);
+    expect([b.vehicules, b.gardees], [[], []]);
+  });
+
+  test('distances en cases', () {
+    addTearDown(() => Plateau.enCases.value = false);
+    expect(Plateau.dire('+20 cm'), '+20 cm');
+    Plateau.enCases.value = true;
+    expect(Plateau.dire('+20 cm, 10 cm'), '+2 cases, 1 case');
+    for (final p in Paquet.values) {
+      for (var i = 0; i < p.sortes; i++) {
+        expect(Surprise(p, i).texte, isNot(contains('cm')));
+      }
+    }
+    for (final c in Classe.values) {
+      expect(Plateau.dire(texteClasse(c)), isNot(contains('cm')));
+    }
   });
 
   test('boîte : missions toutes différentes, gardées, et deux armées au moins', () {

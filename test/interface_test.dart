@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,12 +9,15 @@ import 'package:petits_soldats/composants/animations.dart';
 import 'package:petits_soldats/composants/tirage.dart';
 import 'package:petits_soldats/ecrans/jeu.dart';
 import 'package:petits_soldats/ecrans/regles.dart';
+import 'package:petits_soldats/ecrans/table.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
 import 'package:petits_soldats/logique/boite.dart';
 import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/session.dart';
+import 'package:petits_soldats/logique/plateau.dart';
 import 'package:petits_soldats/logique/sons.dart';
+import 'package:petits_soldats/logique/voix.dart';
 import 'package:petits_soldats/main.dart';
 import 'package:petits_soldats/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +54,14 @@ Future<void> toucher(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+/// Retrouve [f] n'importe où dans la liste de l'écran, en repartant du haut.
+Future<void> chercher(WidgetTester t, Finder f) async {
+  await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+  await t.pumpAndSettle();
+  await t.scrollUntilVisible(f, 120, scrollable: find.byType(Scrollable).first);
+  await t.pumpAndSettle();
+}
+
 /// Touche une tuile repérée par sa clé, en faisant défiler si besoin.
 Future<void> viser(WidgetTester t, String cle) async {
   final f = find.byKey(ValueKey(cle));
@@ -83,10 +95,14 @@ Future<Session> ouvrirPartie(
 void main() {
   setUpAll(chargerPoliceRoboto);
   final joues = <Son>[];
+  final lus = <String>[];
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     joues.clear();
     Sons.lecteur = (s) async => joues.add(s);
+    lus.clear();
+    Voix.lecteur = (t) async => lus.add(t);
+    Plateau.enCases.value = false;
   });
 
   testWidgets('de l\'accueil au premier tir, puis reprise de la partie à jour', (t) async {
@@ -179,15 +195,16 @@ void main() {
     expect(find.text(sortie.nom), findsWidgets);
     await toucher(t, find.text('Compris !'));
 
+    expect(lus, [sortie.aLire]);
+
     // Un toucher saute l'animation
-    await t.tap(find.text('Coup de théâtre'));
+    await t.tap(find.text('Caisse de ravitaillement'));
     await t.pump(const Duration(milliseconds: 100));
     await t.tapAt(const Offset(180, 320));
     await t.pump();
     await t.pump();
     expect(find.text('Compris !'), findsOneWidget);
     await t.pumpAndSettle();
-    await photo(t, '34_theatre');
     await toucher(t, find.text('Compris !'));
 
     await toucher(t, find.text('Mission secrète'));
@@ -205,24 +222,150 @@ void main() {
     await toucher(t, find.text('Mission réussie !'));
     expect(find.text('Carte événement'), findsWidgets);
     await photo(t, '37_carte');
-    await toucher(t, find.text('Compris !'));
+    // L'armée est déjà connue : pas de question
+    final garde = find.text('Je la garde');
+    await toucher(t, garde.evaluate().isEmpty ? find.text('Compris !') : garde);
+    expect((await Boite.lire()).gardees.single.armee, 0);
 
-    await t.scrollUntilVisible(
-      find.text(sortie.nom),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final ancien = find.widgetWithText(ListTile, sortie.nom);
+    await t.scrollUntilVisible(ancien, 150, scrollable: find.byType(Scrollable).first);
     await photo(t, '38_bas');
-    await toucher(t, find.text(sortie.nom));
+    lus.clear();
+    await toucher(t, ancien);
+    expect(lus, isEmpty);
+    await toucher(t, find.text('Écouter'));
+    expect(lus, [sortie.aLire]);
     await toucher(t, find.text('Compris !'));
-    final fin = await Boite.lire();
-    expect(fin.historique.every((s) => !s.rien), isTrue);
-    expect(fin.historique.length, inInclusiveRange(2, 3));
+    expect((await Boite.lire()).historique, hasLength(3));
+  });
+
+  /// Ouvre la table avec une boîte préparée.
+  Future<Boite> table(WidgetTester t, [void Function(Boite)? avant]) async {
+    final b = Boite(hasard: Random(2));
+    avant?.call(b);
+    await lancer(
+      t,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: creerTheme(),
+        home: EcranTable(boite: b),
+      ),
+    );
+    return b;
+  }
+
+  testWidgets('tour de table : rappels annoncés, frappe qui tombe, carte gardée jouée', (t) async {
+    final b = await table(t, (b) {
+      b
+        ..poser(Surprise(Paquet.carte, Carte.frappe.index), 0)
+        ..garder(Surprise(Paquet.carte, Carte.radio.index), 3)
+        ..enCours.add((armee: null, surprise: Surprise(Paquet.theatre, Theatre.brouillard.index)));
+    });
+    await photo(t, '60_rappels');
+    await chercher(t, find.text('Tour de table fini'));
+    await toucher(t, find.text('Tour de table fini'));
+    await photo(t, '61_n_oubliez_pas');
+    expect(find.textContaining('Brouillard : c\'est fini.'), findsOneWidget);
+    expect(lus.single, contains('La frappe tombe quand c\'est à Vert de jouer.'));
+    await toucher(t, find.text('On continue'));
+    await toucher(t, find.text('Compris !'));
+    expect(b.tour, 2);
+
+    await chercher(t, find.text('Elle tombe !'));
+    await toucher(t, find.text('Elle tombe !'));
+    expect(joues.last, Son.frappe);
+    await toucher(t, find.text('Voir'));
+    await toucher(t, find.text('Je la joue'));
+    // Une seule autre armée : la cible est évidente
+    expect(b.gardees, isEmpty);
+    expect(b.enCours.firstWhere((e) => e.armee != null).armee, 0);
+    expect(find.textContaining('Les véhicules de Vert sont bloqués'), findsOneWidget);
+    await toucher(t, find.text('C\'est fait'));
+    expect(b.enCours.where((e) => e.armee != null), isEmpty);
+  });
+
+  testWidgets('carte événement : à qui, puis gardée', (t) async {
+    final b = await table(t);
+    await toucher(t, find.text('Carte événement'));
+    final garde = find.text('Je la garde');
+    await toucher(t, garde.evaluate().isEmpty ? find.text('Compris !') : garde);
+    await photo(t, '62_a_qui');
+    await toucher(t, find.text('Rouge'));
+    expect(b.gardees.single.armee, 3);
+    await chercher(t, find.text('Rouge garde une carte.'));
+    expect(find.text('Rouge garde une carte.'), findsOneWidget);
+  });
+
+  testWidgets('préparation, zone tenue jusqu\'à la victoire, nouvelle partie', (t) async {
+    final b = await table(t);
+    await toucher(t, find.byTooltip('Préparer la partie'));
+    await toucher(t, find.text('Tenir la zone'));
+    await photo(t, '63_preparation');
+    await toucher(t, find.byTooltip('Moins'));
+    await toucher(t, find.text('Les cases'));
+    await toucher(t, find.text('C\'est prêt'));
+    expect([b.toursZone, Plateau.enCases.value], [2, true]);
+    await toucher(t, find.byKey(const ValueKey('zone-0')));
+    expect(find.text('Vert : 1 sur 2'), findsOneWidget);
+    await photo(t, '64_zone');
+    await t.tap(find.byKey(const ValueKey('zone-0')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1200));
+    await photo(t, '65_victoire');
+    await t.pumpAndSettle();
+    expect(find.text('Vert a gagné !'), findsOneWidget);
+    expect(lus.last, contains('verte'));
+    await toucher(t, find.text('Nouvelle partie'));
+    await toucher(t, find.text('C\'est prêt'));
+    expect(b.zone, isEmpty);
+  });
+
+  testWidgets('véhicules : ajout, dégâts, explosion, erreur corrigée', (t) async {
+    final b = await table(t);
+    await chercher(t, find.text('Ajouter'));
+    await toucher(t, find.text('Ajouter'));
+    await toucher(t, find.text('Blindé'));
+    await toucher(t, find.byKey(const ValueKey('armee-Rouge')));
+    await toucher(t, find.text('Moto'));
+    await photo(t, '66_ajout_vehicule');
+    await toucher(t, find.text('C\'est prêt'));
+    await toucher(t, find.byKey(const ValueKey('touche-0')));
+    expect(b.vehicules.first.degats, 1);
+    await photo(t, '67_vehicules');
+    await toucher(t, find.byKey(const ValueKey('touche-1')));
+    expect(joues.last, Son.explosion);
+    await photo(t, '68_boum');
+    await toucher(t, find.text('Compris !'));
+    expect(find.text('Moto : détruit'), findsOneWidget);
+    await toucher(t, find.byTooltip('Annuler un dégât').last);
+    expect(find.text('Moto : détruit'), findsNothing);
+    await toucher(t, find.byTooltip('Retirer le véhicule'));
+    expect(b.vehicules.single.type, TypeVehicule.blinde);
+  });
+
+  testWidgets('tours limités : le dernier tour demande le gagnant', (t) async {
+    await table(t, (b) {
+      b
+        ..choisirBut(ModeVictoire.tours)
+        ..reglerCible(2)
+        ..tour = 2;
+    });
+    await chercher(t, find.text('Tour de table fini'));
+    await toucher(t, find.text('Tour de table fini'));
+    expect(find.textContaining('Dernier tour fini !'), findsOneWidget);
+    await toucher(t, find.text('Rouge'));
+    expect(find.text('Rouge a gagné !'), findsOneWidget);
+    await toucher(t, find.text('Fermer'));
   });
 
   testWidgets('inventer une carte, la tirer, la modifier, la supprimer', (t) async {
     await lancer(t, const PetitsSoldats());
     await toucher(t, find.text('Jouer sur la table'));
+    await t.scrollUntilVisible(
+      find.text('Invente tes cartes'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await toucher(t, find.text('Invente tes cartes'));
     await photo(t, '50_cartes_vide');
     await toucher(t, find.text('Créer une carte'));
@@ -264,14 +407,19 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Nos cartes (2)'), findsOneWidget);
-    await t.drag(find.byType(ListView), const Offset(0, 600));
+    await t.drag(find.byType(ListView), const Offset(0, 1500));
     await t.pumpAndSettle();
-    for (var i = 0; i < 40 && find.text('Bottes à ressort').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && find.text('Saute par-dessus un mur.').evaluate().isEmpty; i++) {
       if (i > 0) await toucher(t, find.text('Compris !'));
       await toucher(t, find.text('Caisse de ravitaillement'));
     }
     expect(find.text('Saute par-dessus un mur.'), findsOneWidget);
     await toucher(t, find.text('Compris !'));
+    await t.scrollUntilVisible(
+      find.text('Nos cartes (2)'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await toucher(t, find.text('Nos cartes (2)'));
     await toucher(t, find.text('Bottes à ressort'));
     await toucher(t, find.byTooltip('Supprimer la carte'));
@@ -302,12 +450,14 @@ void main() {
   testWidgets('sur la table : premier joueur, dé de secours, nouvelle partie', (t) async {
     await lancer(t, const PetitsSoldats());
     await toucher(t, find.text('Jouer sur la table'));
+    await toucher(t, find.byTooltip('Préparer la partie'));
+    await toucher(t, find.byKey(const ValueKey('armee-Bleu')));
+    await toucher(t, find.text('C\'est prêt'));
     await t.scrollUntilVisible(
       find.text('Dé perdu ? Lance celui-ci'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
-    await toucher(t, find.byKey(const ValueKey('armee-Bleu')));
     await toucher(t, find.text('Qui commence ?'));
     expect(find.textContaining('commence !'), findsOneWidget);
     await photo(t, '39_premier');
@@ -322,6 +472,7 @@ void main() {
     await toucher(t, find.text('Compris !'));
     await toucher(t, find.byTooltip('Nouvelle partie'));
     await toucher(t, find.text('C\'est parti'));
+    await toucher(t, find.text('C\'est prêt'));
     final b = await Boite.lire();
     expect(b.historique, isEmpty);
     expect(b.armees, {0, 3, 2});
@@ -504,7 +655,7 @@ void main() {
     await lancer(t, const PetitsSoldats());
     await toucher(t, find.text('Jouer sur la table'));
     await photo(t, '41_table_grand');
-    for (final n in ['Caisse de ravitaillement', 'Carte événement', 'Coup de théâtre']) {
+    for (final n in ['Caisse de ravitaillement', 'Tour de table fini']) {
       await t.scrollUntilVisible(find.text(n), 100, scrollable: find.byType(Scrollable).first);
       await toucher(t, find.text(n));
       await toucher(t, find.text('Compris !'));

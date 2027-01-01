@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'modeles.dart';
+import 'plateau.dart';
 
 /// Événement qui touche toute la table, tiré entre deux tours de table. Le plus
 /// souvent il ne se passe rien ([calme]), pour que les autres restent une surprise.
@@ -99,18 +100,43 @@ class Surprise {
         Paquet.theatre => Theatre.values[numero].nom,
       };
 
+  Carte? get carte => paquet == Paquet.carte && perso == null ? Carte.values[numero] : null;
+
   String get texte =>
       perso?.texte ??
-      switch (paquet) {
+      Plateau.dire(switch (paquet) {
         Paquet.bonus => texteBonus(Bonus.values[numero]),
-        Paquet.carte => Carte.values[numero].detail,
+        Paquet.carte when Plateau.enCases.value => switch (carte!) {
+          Carte.frappe =>
+            'Choisis une case. Au tour suivant, tous les soldats encore dedans sont éliminés.',
+          Carte.fumigene => 'Choisis une case. Personne ne peut tirer à travers pendant 1 tour.',
+          final c => c.detail,
+        },
+        Paquet.carte => carte!.detail,
         Paquet.theatre => Theatre.values[numero].detail,
-      };
+      });
+
+  /// Coup de théâtre qui dure jusqu'à la fin du tour de table.
+  bool get dure =>
+      paquet == Paquet.theatre &&
+      (perso != null ||
+          const {
+            Theatre.pluie,
+            Theatre.soleil,
+            Theatre.treve,
+            Theatre.brouillard,
+          }.contains(Theatre.values[numero]));
+
+  /// Ce que dit la voix.
+  String get aLire => '$nom. $texte';
 
   /// Ce qu'on fait de ses mains juste après le tirage.
   String get consigne => switch (paquet) {
     Paquet.bonus => 'Donne-le à un de tes soldats. Un seul bonus par soldat.',
-    Paquet.carte => 'Joue-la maintenant ou garde-la pour plus tard.',
+    Paquet.carte =>
+      carte == Carte.embuscade
+          ? 'Garde-la pour le tour d\'un adversaire.'
+          : 'Joue-la maintenant ou garde-la pour plus tard.',
     Paquet.theatre => rien ? 'Au joueur suivant.' : 'C\'est pour tout le monde !',
   };
 }
@@ -124,6 +150,20 @@ String texteBonus(Bonus b) => switch (b) {
 
 String texteClasse(Classe c) =>
     c == Classe.assaut ? '+1 dégât si la cible est à moins de 10 cm.' : c.detail;
+
+/// Une surprise liée à une armée : carte gardée, ou effet en cours dont il faut
+/// se souvenir. [armee] est `null` pour un coup de théâtre.
+typedef EnJeu = ({int? armee, Surprise surprise});
+
+/// Véhicule posé sur la table, suivi pour ses dégâts.
+class VehiculeTable {
+  VehiculeTable(this.armee, this.type, [this.degats = 0]);
+  final int armee;
+  final TypeVehicule type;
+  int degats;
+
+  bool get detruit => degats >= type.resistance;
+}
 
 /// Boîte à surprises du jeu sur table : des paquets mélangés, les missions
 /// secrètes et les derniers tirages. Tout est gardé si l'appli se ferme.
@@ -139,6 +179,23 @@ class Boite extends ChangeNotifier {
 
   /// Cartes inventées, gardées d'une partie à l'autre.
   final List<CartePerso> cartes = [];
+
+  /// Cartes que les joueurs gardent pour plus tard.
+  final List<EnJeu> gardees = [];
+
+  /// Effets à ne pas oublier : frappe, fumigène, radio, coup de théâtre.
+  final List<EnJeu> enCours = [];
+
+  final List<VehiculeTable> vehicules = [];
+  static const vehiculesMax = 3;
+
+  int tour = 1;
+  ModeVictoire but = ModeVictoire.elimination;
+  int toursZone = 3;
+  int toursMax = 10;
+
+  /// Tours d'affilée où chaque armée a tenu la zone.
+  final Map<int, int> zone = {};
 
   /// Couleurs des armées qui jouent.
   final Set<int> armees = {0, 3};
@@ -209,6 +266,13 @@ class Boite extends ChangeNotifier {
       for (final (i, s) in historique.indexed) {
         if (s.numero == c.id) historique[i] = Surprise(s.paquet, c.id, c);
       }
+      for (final liste in [gardees, enCours]) {
+        for (final (i, e) in liste.indexed) {
+          if (e.surprise.numero == c.id) {
+            liste[i] = (armee: e.armee, surprise: Surprise(e.surprise.paquet, c.id, c));
+          }
+        }
+      }
     } else {
       final reste = _paquets[paquet];
       if (reste != null && reste.isNotEmpty) {
@@ -233,6 +297,8 @@ class Boite extends ChangeNotifier {
       reste.removeWhere((n) => n == id);
     }
     historique.removeWhere((s) => s.numero == id);
+    gardees.removeWhere((e) => e.surprise.numero == id);
+    enCours.removeWhere((e) => e.surprise.numero == id);
     missionsEnCours.removeWhere((_, m) => m == id);
   }
 
@@ -247,6 +313,10 @@ class Boite extends ChangeNotifier {
     } else if (armees.length > 2) {
       armees.remove(couleur);
       missionsEnCours.remove(couleur);
+      zone.remove(couleur);
+      gardees.removeWhere((e) => e.armee == couleur);
+      enCours.removeWhere((e) => e.armee == couleur);
+      vehicules.removeWhere((v) => v.armee == couleur);
     }
     _enregistrer();
   }
@@ -270,6 +340,100 @@ class Boite extends ChangeNotifier {
     return m;
   }
 
+  // --- Déroulement de la partie -------------------------------------------------
+
+  void garder(Surprise s, int armee) {
+    gardees.add((armee: armee, surprise: s));
+    _enregistrer();
+  }
+
+  void defausser(EnJeu carte) {
+    gardees.remove(carte);
+    _enregistrer();
+  }
+
+  /// Retient un effet qui se termine au prochain tour de [armee].
+  void poser(Surprise s, int armee) {
+    enCours.add((armee: armee, surprise: s));
+    _enregistrer();
+  }
+
+  void terminer(EnJeu effet) {
+    enCours.remove(effet);
+    _enregistrer();
+  }
+
+  /// Tout le monde a joué : les coups de théâtre en cours s'arrêtent et on en
+  /// tire un autre. [surprise] est `null` quand c'était le dernier tour.
+  ({List<Surprise> finis, Surprise? surprise}) finirTour() {
+    final finis = [
+      for (final e in enCours)
+        if (e.armee == null) e.surprise,
+    ];
+    enCours.removeWhere((e) => e.armee == null);
+    if (but == ModeVictoire.tours && tour >= toursMax) {
+      _enregistrer();
+      return (finis: finis, surprise: null);
+    }
+    tour++;
+    final s = tirer(Paquet.theatre);
+    if (s.dure) enCours.add((armee: null, surprise: s));
+    _enregistrer();
+    return (finis: finis, surprise: s);
+  }
+
+  void choisirBut(ModeVictoire m) {
+    but = m;
+    zone.clear();
+    _enregistrer();
+  }
+
+  void reglerCible(int v) {
+    but == ModeVictoire.zone ? toursZone = v : toursMax = v;
+    _enregistrer();
+  }
+
+  /// Un tour de plus sur la zone ; vrai si l'armée vient de gagner.
+  bool tenirZone(int armee) {
+    zone[armee] = (zone[armee] ?? 0) + 1;
+    _enregistrer();
+    return zone[armee]! >= toursZone;
+  }
+
+  void perdreZone(int armee) {
+    zone.remove(armee);
+    _enregistrer();
+  }
+
+  bool peutAjouterVehicule(int armee) =>
+      vehicules.where((v) => v.armee == armee).length < vehiculesMax;
+
+  void ajouterVehicule(int armee, TypeVehicule type) {
+    if (!peutAjouterVehicule(armee)) return;
+    vehicules
+      ..add(VehiculeTable(armee, type))
+      ..sort((a, b) => a.armee.compareTo(b.armee));
+    _enregistrer();
+  }
+
+  void retirerVehicule(VehiculeTable v) {
+    vehicules.remove(v);
+    _enregistrer();
+  }
+
+  /// Vrai si ce dégât vient de détruire le véhicule.
+  bool toucherVehicule(VehiculeTable v) {
+    if (v.detruit) return false;
+    v.degats++;
+    _enregistrer();
+    return v.detruit;
+  }
+
+  void reparerVehicule(VehiculeTable v) {
+    if (v.degats > 0) v.degats--;
+    _enregistrer();
+  }
+
   int premierJoueur() {
     final liste = armees.toList();
     return liste[_hasard.nextInt(liste.length)];
@@ -277,12 +441,19 @@ class Boite extends ChangeNotifier {
 
   int lancerDe() => _hasard.nextInt(20) + 1;
 
-  /// Nouvelle partie : paquets remélangés et missions rendues. Les cartes
-  /// inventées restent.
+  /// Nouvelle partie : paquets remélangés, missions rendues, véhicules réparés.
+  /// Les cartes inventées, les armées et le but restent.
   void ranger() {
     _paquets.clear();
     historique.clear();
     missionsEnCours.clear();
+    gardees.clear();
+    enCours.clear();
+    zone.clear();
+    tour = 1;
+    for (final v in vehicules) {
+      v.degats = 0;
+    }
     _enregistrer();
   }
 
@@ -296,8 +467,29 @@ class Boite extends ChangeNotifier {
     });
   }
 
+  static List<Object?> _ecrireEnJeu(List<EnJeu> liste) => [
+    for (final e in liste) [e.armee, e.surprise.paquet.name, e.surprise.numero],
+  ];
+
+  void _lireEnJeu(List<EnJeu> liste, Object? j) {
+    for (final e in j as List? ?? const []) {
+      final [armee as int?, nom as String, numero as int] = e as List;
+      liste.add((armee: armee, surprise: _surprise(Paquet.values.byName(nom), numero)));
+    }
+  }
+
   Json toJson() => {
     'version': 2,
+    'tour': tour,
+    'but': but.name,
+    'toursZone': toursZone,
+    'toursMax': toursMax,
+    'zone': {for (final e in zone.entries) '${e.key}': e.value},
+    'gardees': _ecrireEnJeu(gardees),
+    'enCours': _ecrireEnJeu(enCours),
+    'vehicules': [
+      for (final v in vehicules) [v.armee, v.type.name, v.degats],
+    ],
     'cartes': [for (final c in cartes) c.toJson()],
     'paquets': {for (final e in _paquets.entries) e.key.name: e.value},
     'historique': [
@@ -310,6 +502,20 @@ class Boite extends ChangeNotifier {
   void _charger(Json j) {
     for (final c in j['cartes'] as List? ?? const []) {
       cartes.add(CartePerso.fromJson(c as Json));
+    }
+    // Absents des sauvegardes d'avant la version 1.5
+    tour = j['tour'] as int? ?? 1;
+    but = ModeVictoire.values.byName(j['but'] as String? ?? but.name);
+    toursZone = j['toursZone'] as int? ?? toursZone;
+    toursMax = j['toursMax'] as int? ?? toursMax;
+    for (final e in (j['zone'] as Json? ?? const {}).entries) {
+      zone[int.parse(e.key)] = e.value as int;
+    }
+    _lireEnJeu(gardees, j['gardees']);
+    _lireEnJeu(enCours, j['enCours']);
+    for (final v in j['vehicules'] as List? ?? const []) {
+      final [armee as int, type as String, degats as int] = v as List;
+      vehicules.add(VehiculeTable(armee, TypeVehicule.values.byName(type), degats));
     }
     for (final e in (j['paquets'] as Json).entries) {
       final paquet = Paquet.values.byName(e.key);

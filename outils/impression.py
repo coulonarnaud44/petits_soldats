@@ -1,4 +1,4 @@
-"""Assemble les pages dessinées par impression_test.dart en trois PDF A4."""
+"""Assemble les pages dessinées par impression_test.dart en quatre PDF A4."""
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -9,6 +9,7 @@ PDF = {
     "cartes": "1_cartes_recto_verso",
     "materiel": "2_materiel_recto",
     "surprises": "3_surprises_recto",
+    "plateau": "4_plateau_recto",
 }
 
 

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../logique/boite.dart';
 import '../logique/modeles.dart';
 import '../logique/sons.dart';
+import '../logique/voix.dart';
 import '../theme.dart';
 import 'animations.dart';
 import 'communs.dart';
@@ -69,17 +70,26 @@ IconData iconeSurprise(Surprise s) => s.perso != null
 
 /// Montre le tirage de [s] : la boîte tremble, les cartes défilent de moins en
 /// moins vite, puis la bonne se retourne. Un toucher saute l'animation.
-Future<void> montrerTirage(BuildContext context, Surprise s, {bool anime = true}) =>
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (_) => _Tirage(surprise: s, anime: anime),
-    );
+///
+/// Avec [choix], on répond « la jouer » (vrai) ou « la garder » (faux).
+Future<bool?> montrerTirage(
+  BuildContext context,
+  Surprise s, {
+  bool anime = true,
+  bool choix = false,
+}) => showDialog<bool>(
+  context: context,
+  barrierColor: Colors.black87,
+  // Une carte à jouer ou à garder ne doit pas disparaître par mégarde
+  barrierDismissible: !choix,
+  builder: (_) => _Tirage(surprise: s, anime: anime, choix: choix),
+).whenComplete(Voix.taire);
 
 class _Tirage extends StatefulWidget {
-  const _Tirage({required this.surprise, required this.anime});
+  const _Tirage({required this.surprise, required this.anime, required this.choix});
   final Surprise surprise;
   final bool anime;
+  final bool choix;
 
   @override
   State<_Tirage> createState() => _TirageState();
@@ -124,6 +134,7 @@ class _TirageState extends State<_Tirage> with SingleTickerProviderStateMixin {
       HapticFeedback.heavyImpact();
       Sons.jouer(widget.surprise.paquet == Paquet.bonus ? Son.caisse : Son.carte);
     }
+    Voix.annoncer(widget.surprise.aLire);
     setState(() => _fini = true);
   }
 
@@ -255,7 +266,26 @@ class _TirageState extends State<_Tirage> with SingleTickerProviderStateMixin {
                   style: const TextStyle(fontSize: 15, height: 1.3, color: Teintes.encreDouce),
                 ),
                 const SizedBox(height: 18),
-                GrosBouton('Compris !', onPressed: () => Navigator.pop(context)),
+                if (widget.choix) ...[
+                  GrosBouton(
+                    'Je la joue',
+                    icone: Icons.play_arrow,
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                  const SizedBox(height: 10),
+                  GrosBouton(
+                    'Je la garde',
+                    icone: Icons.back_hand,
+                    couleur: Teintes.cartonSombre,
+                    onPressed: () => Navigator.pop(context, false),
+                  ),
+                ] else
+                  GrosBouton('Compris !', onPressed: () => Navigator.pop(context)),
+                TextButton.icon(
+                  onPressed: () => Voix.dire(s.aLire),
+                  icon: const Icon(Icons.volume_up),
+                  label: const Text('Écouter', style: TextStyle(fontSize: 16)),
+                ),
               ],
             ),
           ),
