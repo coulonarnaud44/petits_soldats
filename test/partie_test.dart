@@ -70,18 +70,78 @@ void main() {
 
   test('boîte : chaque paquet sort en entier avant d\'être remélangé', () {
     final b = Boite(hasard: Random(3));
+    int total(Paquet p) => [for (var i = 0; i < p.sortes; i++) p.copies(i)].reduce((a, b) => a + b);
     for (final paquet in Paquet.values) {
       for (var tour = 0; tour < 3; tour++) {
         final sortis = <int, int>{};
-        for (var i = 0; i < paquet.sortes * paquet.exemplaires; i++) {
+        for (var i = 0; i < total(paquet); i++) {
           final n = b.tirer(paquet).numero;
           sortis[n] = (sortis[n] ?? 0) + 1;
         }
         expect(sortis.length, paquet.sortes);
-        expect(sortis.values.toSet(), {paquet.exemplaires});
+        sortis.forEach((n, fois) => expect(fois, paquet.copies(n)));
       }
     }
     expect(b.historique, hasLength(Boite.historiqueMax));
+  });
+
+  test('coup de théâtre : rien deux fois sur trois, et pas dans les derniers tirages', () {
+    final b = Boite(hasard: Random(8));
+    var rien = 0;
+    for (var i = 0; i < 260; i++) {
+      if (b.tirer(Paquet.theatre).rien) rien++;
+      expect(b.historique.any((s) => s.rien), isFalse);
+    }
+    expect(rien, 180);
+  });
+
+  test('coup de théâtre : un paquet de l\'ancienne version est remplacé', () async {
+    SharedPreferences.setMockInitialValues({
+      'boite':
+          '{"paquets":{"theatre":[1,2],"bonus":[4]},"historique":[],"armees":[0,1],"missions":{}}',
+    });
+    final j = (await Boite.lire()).toJson();
+    expect(j['paquets'], {
+      'bonus': [4],
+    });
+    expect(j['armees'], [0, 1]);
+  });
+
+  test('cartes inventées : mélangées tout de suite, gardées, modifiées, supprimées', () async {
+    final b = Boite(hasard: Random(2))..tirer(Paquet.bonus);
+    CartePerso creer(Paquet? p, String nom, {int? id}) =>
+        b.enregistrerCarte(id: id, paquet: p, nom: nom, texte: 'Texte de $nom', dessin: 3);
+    final bottes = creer(Paquet.bonus, 'Bottes');
+    List<Surprise> vider(int n) => [for (var i = 0; i < n; i++) b.tirer(Paquet.bonus)];
+    // 14 cartes restantes et 3 bottes dans le paquet en cours, puis 15 + 3
+    expect(vider(17).where((s) => s.nom == 'Bottes'), hasLength(3));
+    expect(vider(18).where((s) => s.nom == 'Bottes'), hasLength(3));
+
+    creer(Paquet.bonus, 'Ressorts', id: bottes.id);
+    expect(b.cartes.single.nom, 'Ressorts');
+    expect(b.historique.any((s) => s.nom == 'Bottes'), isFalse);
+
+    final defi = creer(null, '');
+    while (b.changerMission(0) != defi.id) {}
+    expect(b.texteMission(b.missionDe(0)), defi.texte);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final relue = await Boite.lire();
+    expect(jsonEncode(relue.toJson()), jsonEncode(b.toJson()));
+    expect(relue.texteMission(relue.missionDe(0)), defi.texte);
+
+    b.ranger();
+    expect(b.cartes, hasLength(2));
+    vider(5);
+    creer(Paquet.theatre, 'Le chat', id: bottes.id);
+    expect(vider(40).any((s) => s.perso != null), isFalse);
+    expect([for (var i = 0; i < 27; i++) b.tirer(Paquet.theatre).nom], contains('Le chat'));
+    b.missionsEnCours[0] = defi.id;
+    b
+      ..supprimerCarte(bottes.id)
+      ..supprimerCarte(defi.id);
+    expect(b.cartes, isEmpty);
+    expect(b.historique.any((s) => s.perso != null), isFalse);
+    expect(b.missionsEnCours, isEmpty);
   });
 
   test('boîte : missions toutes différentes, gardées, et deux armées au moins', () {

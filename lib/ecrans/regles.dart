@@ -209,10 +209,11 @@ class EcranRegles extends StatelessWidget {
     ]),
     _section('Les coups de théâtre', [
       const Text(
-        'Si vous voulez du piment : tirez-en un quand tout le monde a joué. Il vaut pour toute la table.',
+        'Quand tout le monde a joué, touchez le bouton. Le plus souvent il ne se passe rien, '
+        'mais environ une fois sur trois un événement touche toute la table.',
         style: _texte,
       ),
-      for (final t in Theatre.values)
+      for (final t in Theatre.values.where((t) => t != Theatre.calme))
         _ligne(_icone(iconeSurprise(Surprise(Paquet.theatre, t.index))), t.nom, t.detail),
     ]),
     _section('Les cartes événements', [

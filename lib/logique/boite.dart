@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'modeles.dart';
 
-/// Événement qui touche toute la table, tiré entre deux tours de table.
+/// Événement qui touche toute la table, tiré entre deux tours de table. Le plus
+/// souvent il ne se passe rien ([calme]), pour que les autres restent une surprise.
 enum Theatre {
   pluie('Il pleut !', 'Tous les tirs perdent 10 cm de portée pendant ce tour de table.'),
   soleil('Grand soleil', 'Tous les soldats avancent de 10 cm de plus pendant ce tour de table.'),
@@ -15,7 +16,8 @@ enum Theatre {
   seisme('Tremblement de terre', 'Chaque joueur déplace un décor de 10 cm.'),
   renforts('Renforts', 'Le joueur qui a le moins de soldats en remet un en jeu dans son camp.'),
   brouillard('Brouillard', 'Aucun tir à plus de 20 cm pendant ce tour de table.'),
-  salut('Le général passe', 'Garde-à-vous ! Le dernier joueur à faire le salut passe son tour.');
+  salut('Le général passe', 'Garde-à-vous ! Le dernier joueur à faire le salut passe son tour.'),
+  calme('Rien à signaler', 'Tout est calme. La bataille continue !');
 
   const Theatre(this.nom, this.detail);
   final String nom;
@@ -32,6 +34,10 @@ enum Paquet {
   final String nom;
   final int exemplaires;
 
+  /// Nombre de cartes [numero] dans le paquet. Avec 18 « rien » pour 8
+  /// événements, il se passe quelque chose environ un tour de table sur trois.
+  int copies(int numero) => this == theatre && numero == Theatre.calme.index ? 18 : exemplaires;
+
   int get sortes => switch (this) {
     bonus => Bonus.values.length,
     carte => Carte.values.length,
@@ -39,30 +45,73 @@ enum Paquet {
   };
 }
 
+/// Carte inventée par les joueurs. [paquet] est `null` pour une mission secrète,
+/// qui n'a ni nom ni dessin.
+@immutable
+class CartePerso {
+  const CartePerso({
+    required this.id,
+    required this.paquet,
+    required this.nom,
+    required this.texte,
+    required this.dessin,
+  });
+
+  /// À partir de [premierId], pour ne jamais se confondre avec une carte du jeu.
+  final int id;
+  final Paquet? paquet;
+  final String nom;
+  final String texte;
+
+  /// Numéro de l'image choisie dans la liste proposée.
+  final int dessin;
+
+  static const premierId = 1000;
+
+  Json toJson() => {'id': id, 'paquet': paquet?.name, 'nom': nom, 'texte': texte, 'dessin': dessin};
+
+  factory CartePerso.fromJson(Json j) => CartePerso(
+    id: j['id'] as int,
+    paquet: j['paquet'] == null ? null : Paquet.values.byName(j['paquet'] as String),
+    nom: j['nom'] as String,
+    texte: j['texte'] as String,
+    dessin: j['dessin'] as int,
+  );
+}
+
 /// Une surprise sortie de la boîte, avec son texte en centimètres.
 @immutable
 class Surprise {
-  const Surprise(this.paquet, this.numero);
+  const Surprise(this.paquet, this.numero, [this.perso]);
   final Paquet paquet;
+
+  /// Rang dans la liste du jeu, ou identifiant de la carte inventée [perso].
   final int numero;
+  final CartePerso? perso;
 
-  String get nom => switch (paquet) {
-    Paquet.bonus => Bonus.values[numero].nom,
-    Paquet.carte => Carte.values[numero].nom,
-    Paquet.theatre => Theatre.values[numero].nom,
-  };
+  bool get rien => paquet == Paquet.theatre && numero == Theatre.calme.index;
 
-  String get texte => switch (paquet) {
-    Paquet.bonus => texteBonus(Bonus.values[numero]),
-    Paquet.carte => Carte.values[numero].detail,
-    Paquet.theatre => Theatre.values[numero].detail,
-  };
+  String get nom =>
+      perso?.nom ??
+      switch (paquet) {
+        Paquet.bonus => Bonus.values[numero].nom,
+        Paquet.carte => Carte.values[numero].nom,
+        Paquet.theatre => Theatre.values[numero].nom,
+      };
+
+  String get texte =>
+      perso?.texte ??
+      switch (paquet) {
+        Paquet.bonus => texteBonus(Bonus.values[numero]),
+        Paquet.carte => Carte.values[numero].detail,
+        Paquet.theatre => Theatre.values[numero].detail,
+      };
 
   /// Ce qu'on fait de ses mains juste après le tirage.
   String get consigne => switch (paquet) {
     Paquet.bonus => 'Donne-le à un de tes soldats. Un seul bonus par soldat.',
     Paquet.carte => 'Joue-la maintenant ou garde-la pour plus tard.',
-    Paquet.theatre => 'C\'est pour tout le monde !',
+    Paquet.theatre => rien ? 'Au joueur suivant.' : 'C\'est pour tout le monde !',
   };
 }
 
@@ -88,6 +137,9 @@ class Boite extends ChangeNotifier {
   final Map<Paquet, List<int>> _paquets = {};
   final List<Surprise> historique = [];
 
+  /// Cartes inventées, gardées d'une partie à l'autre.
+  final List<CartePerso> cartes = [];
+
   /// Couleurs des armées qui jouent.
   final Set<int> armees = {0, 3};
 
@@ -112,15 +164,81 @@ class Boite extends ChangeNotifier {
     final reste = _paquets.putIfAbsent(p, () => []);
     if (reste.isEmpty) {
       reste
-        ..addAll([for (var i = 0; i < p.sortes; i++) ...List.filled(p.exemplaires, i)])
+        ..addAll([
+          for (var i = 0; i < p.sortes; i++) ...List.filled(p.copies(i), i),
+          for (final c in cartes)
+            if (c.paquet == p) ...List.filled(p.exemplaires, c.id),
+        ])
         ..shuffle(_hasard);
     }
-    final s = Surprise(p, reste.removeLast());
-    historique.insert(0, s);
+    final s = _surprise(p, reste.removeLast());
+    // « Rien » ne mérite pas d'être relu
+    if (!s.rien) historique.insert(0, s);
     if (historique.length > historiqueMax) historique.removeLast();
     _enregistrer();
     return s;
   }
+
+  Surprise _surprise(Paquet p, int numero) => Surprise(
+    p,
+    numero,
+    numero < CartePerso.premierId ? null : cartes.firstWhere((c) => c.id == numero),
+  );
+
+  /// Ajoute une carte, ou remplace celle qui porte déjà cet [id]. Elle est
+  /// glissée tout de suite au hasard dans le paquet en cours.
+  CartePerso enregistrerCarte({
+    int? id,
+    required Paquet? paquet,
+    required String nom,
+    required String texte,
+    required int dessin,
+  }) {
+    final c = CartePerso(
+      id: id ?? cartes.fold(CartePerso.premierId - 1, (m, c) => max(m, c.id)) + 1,
+      paquet: paquet,
+      nom: nom,
+      texte: texte,
+      dessin: dessin,
+    );
+    final rang = cartes.indexWhere((a) => a.id == c.id);
+    final memeFamille = rang >= 0 && cartes[rang].paquet == paquet;
+    if (rang >= 0 && !memeFamille) _oublier(c.id);
+    rang >= 0 ? cartes[rang] = c : cartes.add(c);
+    if (memeFamille) {
+      for (final (i, s) in historique.indexed) {
+        if (s.numero == c.id) historique[i] = Surprise(s.paquet, c.id, c);
+      }
+    } else {
+      final reste = _paquets[paquet];
+      if (reste != null && reste.isNotEmpty) {
+        for (var i = 0; i < paquet!.exemplaires; i++) {
+          reste.insert(_hasard.nextInt(reste.length + 1), c.id);
+        }
+      }
+    }
+    _enregistrer();
+    return c;
+  }
+
+  void supprimerCarte(int id) {
+    _oublier(id);
+    cartes.removeWhere((c) => c.id == id);
+    _enregistrer();
+  }
+
+  /// Retire une carte inventée de partout où elle attend.
+  void _oublier(int id) {
+    for (final reste in _paquets.values) {
+      reste.removeWhere((n) => n == id);
+    }
+    historique.removeWhere((s) => s.numero == id);
+    missionsEnCours.removeWhere((_, m) => m == id);
+  }
+
+  String texteMission(int numero) => numero < CartePerso.premierId
+      ? missions[numero].texte
+      : cartes.firstWhere((c) => c.id == numero).texte;
 
   /// Ajoute ou retire une armée ; il en reste toujours au moins deux.
   void basculerArmee(int couleur) {
@@ -144,6 +262,8 @@ class Boite extends ChangeNotifier {
     final libres = [
       for (var i = 0; i < missions.length; i++)
         if (!missionsEnCours.containsValue(i)) i,
+      for (final c in cartes)
+        if (c.paquet == null && !missionsEnCours.containsValue(c.id)) c.id,
     ];
     final m = missionsEnCours[couleur] = libres[_hasard.nextInt(libres.length)];
     _enregistrer();
@@ -157,7 +277,8 @@ class Boite extends ChangeNotifier {
 
   int lancerDe() => _hasard.nextInt(20) + 1;
 
-  /// Nouvelle partie : paquets remélangés et missions rendues.
+  /// Nouvelle partie : paquets remélangés et missions rendues. Les cartes
+  /// inventées restent.
   void ranger() {
     _paquets.clear();
     historique.clear();
@@ -176,6 +297,8 @@ class Boite extends ChangeNotifier {
   }
 
   Json toJson() => {
+    'version': 2,
+    'cartes': [for (final c in cartes) c.toJson()],
     'paquets': {for (final e in _paquets.entries) e.key.name: e.value},
     'historique': [
       for (final s in historique) [s.paquet.name, s.numero],
@@ -185,12 +308,18 @@ class Boite extends ChangeNotifier {
   };
 
   void _charger(Json j) {
+    for (final c in j['cartes'] as List? ?? const []) {
+      cartes.add(CartePerso.fromJson(c as Json));
+    }
     for (final e in (j['paquets'] as Json).entries) {
-      _paquets[Paquet.values.byName(e.key)] = (e.value as List).cast<int>().toList();
+      final paquet = Paquet.values.byName(e.key);
+      // Avant la version 2, les coups de théâtre n'avaient pas de carte « rien »
+      if (paquet == Paquet.theatre && j['version'] == null) continue;
+      _paquets[paquet] = (e.value as List).cast<int>().toList();
     }
     for (final e in j['historique'] as List) {
       final [nom as String, numero as int] = e as List;
-      historique.add(Surprise(Paquet.values.byName(nom), numero));
+      historique.add(_surprise(Paquet.values.byName(nom), numero));
     }
     armees
       ..clear()

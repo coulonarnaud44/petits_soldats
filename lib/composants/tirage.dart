@@ -24,20 +24,48 @@ Color couleurPaquet(Paquet p) => switch (p) {
   Paquet.theatre => const Color(0xFF7A4E9E),
 };
 
-IconData iconeSurprise(Surprise s) => switch (s.paquet) {
-  Paquet.bonus => iconeBonus(Bonus.values[s.numero]),
-  Paquet.carte => iconeCarte(Carte.values[s.numero]),
-  Paquet.theatre => switch (Theatre.values[s.numero]) {
-    Theatre.pluie => Icons.water_drop,
-    Theatre.soleil => Icons.wb_sunny,
-    Theatre.parachute => Icons.paragliding,
-    Theatre.treve => Icons.cake,
-    Theatre.seisme => Icons.landslide,
-    Theatre.renforts => Icons.group_add,
-    Theatre.brouillard => Icons.foggy,
-    Theatre.salut => Icons.military_tech,
-  },
-};
+/// Dessins proposés pour les cartes inventées. Les cartes enregistrées gardent
+/// le numéro : ajouter seulement à la fin.
+const List<IconData> iconesPerso = [
+  Icons.star,
+  Icons.favorite,
+  Icons.bolt,
+  Icons.rocket_launch,
+  Icons.pets,
+  Icons.bug_report,
+  Icons.smart_toy,
+  Icons.castle,
+  Icons.anchor,
+  Icons.ac_unit,
+  Icons.local_fire_department,
+  Icons.water_drop,
+  Icons.icecream,
+  Icons.cookie,
+  Icons.key,
+  Icons.construction,
+  Icons.music_note,
+  Icons.visibility,
+  Icons.sports_soccer,
+  Icons.auto_awesome,
+];
+
+IconData iconeSurprise(Surprise s) => s.perso != null
+    ? iconesPerso[s.perso!.dessin % iconesPerso.length]
+    : switch (s.paquet) {
+        Paquet.bonus => iconeBonus(Bonus.values[s.numero]),
+        Paquet.carte => iconeCarte(Carte.values[s.numero]),
+        Paquet.theatre => switch (Theatre.values[s.numero]) {
+          Theatre.pluie => Icons.water_drop,
+          Theatre.soleil => Icons.wb_sunny,
+          Theatre.parachute => Icons.paragliding,
+          Theatre.treve => Icons.cake,
+          Theatre.seisme => Icons.landslide,
+          Theatre.renforts => Icons.group_add,
+          Theatre.brouillard => Icons.foggy,
+          Theatre.salut => Icons.military_tech,
+          Theatre.calme => Icons.bedtime,
+        },
+      };
 
 /// Montre le tirage de [s] : la boîte tremble, les cartes défilent de moins en
 /// moins vite, puis la bonne se retourne. Un toucher saute l'animation.
@@ -92,8 +120,10 @@ class _TirageState extends State<_Tirage> with SingleTickerProviderStateMixin {
 
   void _reveler() {
     if (_fini) return;
-    HapticFeedback.heavyImpact();
-    Sons.jouer(widget.surprise.paquet == Paquet.bonus ? Son.caisse : Son.carte);
+    if (!widget.surprise.rien) {
+      HapticFeedback.heavyImpact();
+      Sons.jouer(widget.surprise.paquet == Paquet.bonus ? Son.caisse : Son.carte);
+    }
     setState(() => _fini = true);
   }
 
@@ -132,7 +162,7 @@ class _TirageState extends State<_Tirage> with SingleTickerProviderStateMixin {
                   : AnimatedBuilder(animation: _temps, builder: (_, _) => _defilement(s, teinte)),
             ),
           ),
-          if (_fini && widget.anime)
+          if (_fini && widget.anime && !s.rien)
             Positioned.fill(
               child: Confettis(couleurs: [teinte, Teintes.carton, const Color(0xFFF2C14E)]),
             ),
@@ -146,6 +176,8 @@ class _TirageState extends State<_Tirage> with SingleTickerProviderStateMixin {
     final IconData icone;
     if (rang < 0) {
       icone = iconePaquet(s.paquet);
+    } else if (rang == _cartesVues) {
+      icone = iconeSurprise(s);
     } else {
       // Le compte à rebours tombe pile sur la carte tirée
       final n = (s.numero - (_cartesVues - rang)) % s.paquet.sortes;

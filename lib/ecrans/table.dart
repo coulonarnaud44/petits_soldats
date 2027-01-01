@@ -11,6 +11,7 @@ import '../logique/boite.dart';
 import '../logique/modeles.dart';
 import '../logique/sons.dart';
 import '../theme.dart';
+import 'cartes.dart';
 import 'feuilles.dart';
 import 'regles.dart';
 
@@ -98,7 +99,7 @@ class _EcranTableState extends State<EcranTable> with EcranAllume {
               _rangee([
                 _Tuile(
                   Paquet.theatre.nom,
-                  'Quand tout le monde a joué',
+                  'Après chaque tour de table. Souvent rien...',
                   iconePaquet(Paquet.theatre),
                   couleurPaquet(Paquet.theatre),
                   () => _tirer(Paquet.theatre),
@@ -113,6 +114,15 @@ class _EcranTableState extends State<EcranTable> with EcranAllume {
                   ).push(MaterialPageRoute<void>(builder: (_) => const EcranRegles())),
                 ),
               ]),
+              const SizedBox(height: 10),
+              GrosBouton(
+                boite.cartes.isEmpty ? 'Invente tes cartes' : 'Nos cartes (${boite.cartes.length})',
+                icone: Icons.auto_awesome,
+                couleur: Teintes.carton,
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => EcranCartes(boite: boite))),
+              ),
               const SizedBox(height: 16),
               Text('Bruitages', style: styleTitre(18, Teintes.carton)),
               const SizedBox(height: 8),
@@ -543,7 +553,7 @@ class _FeuilleMissionsState extends State<_FeuilleMissions> {
                 ),
                 child: _visible
                     ? Text(
-                        missions[widget.boite.missionDe(a)].texte,
+                        widget.boite.texteMission(widget.boite.missionDe(a)),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 21,

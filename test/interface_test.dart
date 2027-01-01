@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:petits_soldats/composants/animations.dart';
+import 'package:petits_soldats/composants/tirage.dart';
 import 'package:petits_soldats/ecrans/jeu.dart';
 import 'package:petits_soldats/ecrans/regles.dart';
 import 'package:petits_soldats/logique/modeles.dart';
@@ -213,7 +215,88 @@ void main() {
     await photo(t, '38_bas');
     await toucher(t, find.text(sortie.nom));
     await toucher(t, find.text('Compris !'));
-    expect((await Boite.lire()).historique, hasLength(3));
+    final fin = await Boite.lire();
+    expect(fin.historique.every((s) => !s.rien), isTrue);
+    expect(fin.historique.length, inInclusiveRange(2, 3));
+  });
+
+  testWidgets('inventer une carte, la tirer, la modifier, la supprimer', (t) async {
+    await lancer(t, const PetitsSoldats());
+    await toucher(t, find.text('Jouer sur la table'));
+    await toucher(t, find.text('Invente tes cartes'));
+    await photo(t, '50_cartes_vide');
+    await toucher(t, find.text('Créer une carte'));
+    expect(find.text('Il manque le nom'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('nom')), 'Bottes à ressort');
+    await t.pump();
+    expect(find.text('Il manque le texte'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('texte')), 'Saute par-dessus un mur.');
+    await t.pumpAndSettle();
+    await photo(t, '51_formulaire');
+    await toucher(t, find.byKey(const ValueKey('dessin-3')));
+    await photo(t, '52_dessins');
+    await toucher(t, find.text('Garder cette carte'));
+    await photo(t, '53_carte_finie');
+    expect(find.text('Compris !'), findsOneWidget);
+    await toucher(t, find.text('Compris !'));
+
+    // Une mission ne demande que le défi
+    await toucher(t, find.text('Créer une carte'));
+    await toucher(t, find.text('Mission secrète'));
+    expect(find.byKey(const ValueKey('nom')), findsNothing);
+    expect(find.text('Son dessin'), findsNothing);
+    await t.enterText(find.byKey(const ValueKey('texte')), 'Mets un soldat sous une chaise.');
+    await t.pump();
+    await photo(t, '54_mission');
+    await toucher(t, find.text('Garder cette carte'));
+    await photo(t, '55_liste');
+    expect((await Boite.lire()).cartes, hasLength(2));
+
+    // Quitter sans garder demande confirmation
+    await toucher(t, find.text('Bottes à ressort'));
+    await t.enterText(find.byKey(const ValueKey('nom')), 'Autre');
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Quitter sans garder ?'), findsOneWidget);
+    await toucher(t, find.text('Quitter'));
+    expect(find.text('Bottes à ressort'), findsOneWidget);
+
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Nos cartes (2)'), findsOneWidget);
+    await t.drag(find.byType(ListView), const Offset(0, 600));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 40 && find.text('Bottes à ressort').evaluate().isEmpty; i++) {
+      if (i > 0) await toucher(t, find.text('Compris !'));
+      await toucher(t, find.text('Caisse de ravitaillement'));
+    }
+    expect(find.text('Saute par-dessus un mur.'), findsOneWidget);
+    await toucher(t, find.text('Compris !'));
+    await toucher(t, find.text('Nos cartes (2)'));
+    await toucher(t, find.text('Bottes à ressort'));
+    await toucher(t, find.byTooltip('Supprimer la carte'));
+    await toucher(t, find.text('Supprimer'));
+    expect((await Boite.lire()).cartes, hasLength(1));
+  });
+
+  testWidgets('coup de théâtre sans effet : annoncé sobrement', (t) async {
+    await lancer(
+      t,
+      MaterialApp(
+        theme: creerTheme(),
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => montrerTirage(c, Surprise(Paquet.theatre, Theatre.calme.index)),
+            child: const Text('Tirer'),
+          ),
+        ),
+      ),
+    );
+    await toucher(t, find.text('Tirer'));
+    await photo(t, '42_rien');
+    expect(find.text('Rien à signaler'), findsOneWidget);
+    expect(find.byType(Confettis), findsNothing);
+    expect(joues, [Son.de]);
   });
 
   testWidgets('sur la table : premier joueur, dé de secours, nouvelle partie', (t) async {
@@ -426,6 +509,14 @@ void main() {
       await toucher(t, find.text(n));
       await toucher(t, find.text('Compris !'));
     }
+    await t.scrollUntilVisible(
+      find.text('Invente tes cartes'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await toucher(t, find.text('Invente tes cartes'));
+    await toucher(t, find.text('Créer une carte'));
+    await photo(t, '56_formulaire_grand');
     await t.pumpWidget(const SizedBox());
     await lancer(t, const MaterialApp(home: EcranRegles()));
     for (final n in ['Chiffres', 'Détails']) {
