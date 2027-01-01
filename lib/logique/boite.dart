@@ -533,5 +533,12 @@ class Boite extends ChangeNotifier {
     for (final e in (j['missions'] as Json).entries) {
       missionsEnCours[int.parse(e.key)] = e.value as int;
     }
+    // Armées dont la couleur n'existe plus : elles quittent la table
+    for (final a in armees.where((a) => a >= nombreArmees).toList()) {
+      for (var c = 0; armees.length <= 2; c++) {
+        armees.add(c);
+      }
+      basculerArmee(a);
+    }
   }
 }

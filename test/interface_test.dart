@@ -212,7 +212,7 @@ void main() {
     await toucher(t, find.text('Compris !'));
 
     await toucher(t, find.text('Mission secrète'));
-    await toucher(t, find.text('Vert'));
+    await toucher(t, find.text('Vert foncé'));
     final texte = missions[(await Boite.lire()).missionsEnCours[0]!].texte;
     await photo(t, '35_mission_cachee');
     expect(find.text(texte), findsNothing);
@@ -271,7 +271,7 @@ void main() {
     await toucher(t, find.text('Tour de table fini'));
     await photo(t, '61_n_oubliez_pas');
     expect(find.textContaining('Brouillard : c\'est fini.'), findsOneWidget);
-    expect(lus.single, contains('La frappe tombe quand c\'est à Vert de jouer.'));
+    expect(lus.single, contains('La frappe tombe quand c\'est à Vert foncé de jouer.'));
     await toucher(t, find.text('On continue'));
     await toucher(t, find.text('Compris !'));
     expect(b.tour, 2);
@@ -284,7 +284,7 @@ void main() {
     // Une seule autre armée : la cible est évidente
     expect(b.gardees, isEmpty);
     expect(b.enCours.firstWhere((e) => e.armee != null).armee, 0);
-    expect(find.textContaining('Les véhicules de Vert sont bloqués'), findsOneWidget);
+    expect(find.textContaining('Les véhicules de Vert foncé sont bloqués'), findsOneWidget);
     await toucher(t, find.text('C\'est fait'));
     expect(b.enCours.where((e) => e.armee != null), isEmpty);
   });
@@ -295,10 +295,10 @@ void main() {
     final garde = find.text('Je la garde');
     await toucher(t, garde.evaluate().isEmpty ? find.text('Compris !') : garde);
     await photo(t, '62_a_qui');
-    await toucher(t, find.text('Rouge'));
+    await toucher(t, find.text('Rouge foncé'));
     expect(b.gardees.single.armee, 3);
-    await chercher(t, find.text('Rouge garde une carte.'));
-    expect(find.text('Rouge garde une carte.'), findsOneWidget);
+    await chercher(t, find.text('Rouge foncé garde une carte.'));
+    expect(find.text('Rouge foncé garde une carte.'), findsOneWidget);
   });
 
   testWidgets('préparation, zone tenue jusqu\'à la victoire, nouvelle partie', (t) async {
@@ -311,15 +311,15 @@ void main() {
     await toucher(t, find.text('C\'est prêt'));
     expect([b.toursZone, Plateau.enCases.value], [2, true]);
     await toucher(t, find.byKey(const ValueKey('zone-0')));
-    expect(find.text('Vert : 1 sur 2'), findsOneWidget);
+    expect(find.text('Vert foncé : 1 sur 2'), findsOneWidget);
     await photo(t, '64_zone');
     await t.tap(find.byKey(const ValueKey('zone-0')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 1200));
     await photo(t, '65_victoire');
     await t.pumpAndSettle();
-    expect(find.text('Vert a gagné !'), findsOneWidget);
-    expect(lus.last, contains('verte'));
+    expect(find.text('Vert foncé a gagné !'), findsOneWidget);
+    expect(lus.last, contains('vert foncé'));
     await toucher(t, find.text('Nouvelle partie'));
     await toucher(t, find.text('C\'est prêt'));
     expect(b.zone, isEmpty);
@@ -330,7 +330,7 @@ void main() {
     await chercher(t, find.text('Ajouter'));
     await toucher(t, find.text('Ajouter'));
     await toucher(t, find.text('Blindé'));
-    await toucher(t, find.byKey(const ValueKey('armee-Rouge')));
+    await toucher(t, find.byKey(const ValueKey('armee-Rouge foncé')));
     await toucher(t, find.text('Moto'));
     await photo(t, '66_ajout_vehicule');
     await toucher(t, find.text('C\'est prêt'));
@@ -358,8 +358,8 @@ void main() {
     await chercher(t, find.text('Tour de table fini'));
     await toucher(t, find.text('Tour de table fini'));
     expect(find.textContaining('Dernier tour fini !'), findsOneWidget);
-    await toucher(t, find.text('Rouge'));
-    expect(find.text('Rouge a gagné !'), findsOneWidget);
+    await toucher(t, find.text('Rouge foncé'));
+    expect(find.text('Rouge foncé a gagné !'), findsOneWidget);
     await toucher(t, find.text('Fermer'));
   });
 
@@ -456,7 +456,7 @@ void main() {
     await lancer(t, const PetitsSoldats());
     await toucher(t, find.text('Jouer sur la table'));
     await toucher(t, find.byTooltip('Préparer la partie'));
-    await toucher(t, find.byKey(const ValueKey('armee-Bleu')));
+    await toucher(t, find.byKey(const ValueKey('armee-Vert clair')));
     await toucher(t, find.text('C\'est prêt'));
     await t.scrollUntilVisible(
       find.text('Dé perdu ? Lance celui-ci'),
@@ -561,6 +561,26 @@ void main() {
     expect([0, 2, 7].any((id) => session.partie.soldats[id].vivant), isFalse);
     expect(find.text('3 éliminés : Léo 2, Emma 1'), findsOneWidget);
     await photo(t, '18b_apres_explosion');
+  });
+
+  testWidgets('bidon d\'essence : élimine aussi l\'équipe qui a tiré', (t) async {
+    final session = await ouvrirPartie(t);
+    final moi = session.partie.actif;
+    await toucher(t, find.text('Bidon : boum !'));
+    sansDefiler(t);
+    expect(joues.last, Son.explosion);
+    for (final j in [moi, 1 - moi]) {
+      await toucher(t, find.byKey(ValueKey('soldat-${session.partie.soldatsDe(j).first.id}')));
+    }
+    await photo(t, '18c_bidon');
+    await toucher(t, find.text('Valider : 2 touchés'));
+    expect(
+      [
+        for (final e in [0, 1]) session.partie.vivantsEquipe(e),
+      ],
+      [5, 5],
+    );
+    expect(find.text('Fin du tour'), findsOneWidget);
   });
 
   testWidgets('cartes : frappe, puis embuscade pendant le tour adverse', (t) async {

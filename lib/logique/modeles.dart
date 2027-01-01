@@ -217,6 +217,9 @@ class Reglages {
   );
 }
 
+/// Nombre de couleurs d'armée. Il y en avait 6 avant la version 1.7.
+const int nombreArmees = 4;
+
 /// Ce qu'un joueur choisit avant la partie.
 class ConfigJoueur {
   ConfigJoueur({

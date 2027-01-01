@@ -197,8 +197,7 @@ class _EcranTableState extends State<EcranTable> with EcranAllume {
 
   // --- Affichage ------------------------------------------------------------------
 
-  static String _adjectif(int a) =>
-      const ['verte', 'sable', 'bleue', 'rouge', 'grise', 'violette'][a];
+  static String _adjectif(int a) => couleursArmees[a].nom.toLowerCase();
 
   static String _rappel(EnJeu e) {
     if (e.armee == null) return '${e.surprise.texte} Jusqu\'à la fin du tour de table.';

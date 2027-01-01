@@ -465,6 +465,8 @@ Widget get _pageReglesPlateau => _page(
       'Soldats et véhicules : 40 cm devient 4 cases, 10 cm devient 1 case.',
       'Le bonus de l\'assaut marche dans sa case et dans les cases voisines.',
       'Explosion : tous ceux qui sont dans la même case que le véhicule sont éliminés.',
+      'Barrière : pose-la sur le trait entre deux cases, elle protège la case de derrière.',
+      'Bidon d\'essence : il élimine tout le monde dans sa case et dans les cases voisines.',
       'Frappe aérienne et fumigène : ils visent une case entière.',
     ]),
   ],

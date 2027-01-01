@@ -97,6 +97,17 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreExplosion(ids)),
       );
     }
+    if (p.bidonATraiter) {
+      return _Designation(
+        key: ValueKey('bidon-${p.journal.length}'),
+        partie: p,
+        titre: 'Le bidon explose !',
+        texte:
+            'Touche tous ceux qui sont à ${p.reglages.cmParPoint} cm ou moins, '
+            'même dans ton équipe.',
+        onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreBidon(ids)),
+      );
+    }
     if (p.frappesATraiter > 0) {
       return _Designation(
         key: ValueKey('frappe-${p.tour}-${p.frappesATraiter}'),
@@ -436,8 +447,18 @@ class _Tour extends StatelessWidget {
                   onPressed: () => _drapeau(context),
                 ),
               ],
-              const SizedBox(height: 10),
-              Text('Qui est touché ?', style: styleTitre(18, Teintes.carton)),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(child: Text('Qui est touché ?', style: styleTitre(18, Teintes.carton))),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFFFC9A3)),
+                    icon: const Icon(Icons.oil_barrel),
+                    label: const Text('Bidon : boum !'),
+                    onPressed: () => session.agir((p) => p.exploserBidon()),
+                  ),
+                ],
+              ),
               for (final a in p.joueurs)
                 if (a.index != j.index)
                   CarteArmee(

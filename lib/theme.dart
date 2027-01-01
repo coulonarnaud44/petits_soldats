@@ -13,14 +13,12 @@ abstract final class Teintes {
   static const danger = Color(0xFFB3362A);
 }
 
-/// Couleurs de plastique des armées.
+/// Couleurs de plastique des armées, celles des vraies figurines.
 const List<({String nom, Color teinte})> couleursArmees = [
-  (nom: 'Vert', teinte: Color(0xFF4F8A3C)),
+  (nom: 'Vert foncé', teinte: Color(0xFF2E6B3A)),
   (nom: 'Sable', teinte: Color(0xFFCFA255)),
-  (nom: 'Bleu', teinte: Color(0xFF3F7FC1)),
-  (nom: 'Rouge', teinte: Color(0xFFC9483B)),
-  (nom: 'Gris', teinte: Color(0xFF84909A)),
-  (nom: 'Violet', teinte: Color(0xFF8A62B0)),
+  (nom: 'Vert clair', teinte: Color(0xFF8CC152)),
+  (nom: 'Rouge foncé', teinte: Color(0xFF9E2A2B)),
 ];
 
 Color couleurArmee(int i) => couleursArmees[i % couleursArmees.length].teinte;

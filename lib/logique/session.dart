@@ -29,9 +29,19 @@ class Stockage {
     _cleConfig,
     (j) => (
       Reglages.fromJson(j['reglages'] as Json),
-      [for (final c in j['joueurs'] as List) ConfigJoueur.fromJson(c as Json)],
+      _couleursValides([for (final c in j['joueurs'] as List) ConfigJoueur.fromJson(c as Json)]),
     ),
   );
+
+  /// Donne une couleur libre à qui avait une couleur disparue depuis.
+  static List<ConfigJoueur> _couleursValides(List<ConfigJoueur> joueurs) {
+    for (final j in joueurs.where((j) => j.couleur >= nombreArmees)) {
+      j.couleur = [
+        for (var c = 0; c < nombreArmees; c++) c,
+      ].firstWhere((c) => joueurs.every((a) => a.couleur != c));
+    }
+    return joueurs;
+  }
 
   static Future<void> ecrireConfig(Reglages r, List<ConfigJoueur> joueurs) async {
     final prefs = await SharedPreferences.getInstance();

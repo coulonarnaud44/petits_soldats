@@ -748,7 +748,7 @@ Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de
         [
           'PDF 2, pages 4 à 7',
           '1 par joueur',
-          'Une armée par couleur : verte, sable, bleue, rouge',
+          'Une armée par couleur : vert foncé, sable, vert clair, rouge foncé',
         ],
         ['PDF 2, pages 8 à 10', '1 fois', 'Explosion, frappes, zone à tenir, fumigènes'],
         ['PDF 2, page 11', '1 fois', 'Deux réglettes de 80 cm'],
@@ -781,37 +781,39 @@ Widget get _regles => _page('Petits Soldats & Véhicules', sousTitre: 'La versio
     'Ton camp est la bande de 20 cm le long de ton bord de table. Place-y toute ton armée. Laisse au moins 80 cm entre deux camps.',
     'Pose le décor et 3 ou 4 caisses à découvert, loin des camps. Mélange les trois paquets : événements, bonus, missions.',
     'Chacun pioche une mission et la garde secrète. Le plus jeune commence.',
-  ], taille: 10.3),
+  ], taille: 9.6),
   _bloc('Ton tour', const [
     'Lance le dé 20 : à 15 ou plus, pioche une carte bonus et donne-la à un de tes soldats. Un 20 pile ? Pioche en plus une carte événement, à jouer quand tu veux. Pas de dé 20 ? Lance 2 dés normaux : 9 ou plus pour le bonus, double six pour les deux.',
     'Chaque soldat peut bouger une fois et tirer une fois. Chaque véhicule peut rouler une fois. Mesure avec la réglette.',
     'Pose un jeton « A joué » si tu as peur de te tromper.',
-  ], taille: 10.3),
+  ], taille: 9.6),
   _bloc('Tirer', const [
     'La cible doit être à portée et visible. Les dégâts donnent le nombre d\'ennemis éliminés.',
     'Soldat éliminé : couche la figurine et retourne sa carte. S\'il revient en jeu, retourne-la dans l\'autre sens.',
     'En hauteur (livre, coussin, marche) : +20 cm de portée. À couvert derrière un décor ou un véhicule : on ne peut pas être touché.',
+    'Barrière : elle protège les soldats derrière, sauf du bazooka (le mitrailleur) et des véhicules : ils passent et la cassent. Couche-la pendant un tour de table, puis relève-la.',
     'Terrain difficile (tapis épais, gravier) : on avance deux fois moins loin, sauf en 4x4.',
-  ], taille: 10.3),
+    'Bidon d\'essence : un soldat peut tirer dessus. Il explose : tous les soldats à 10 cm ou moins sont éliminés, même ceux de l\'équipe qui a tiré. Retire ensuite le bidon.',
+  ], taille: 9.6),
   _bloc('Les caisses', const [
     'Un soldat qui passe dessus pioche une carte bonus et la pose sur sa carte. Un seul bonus à la fois ; défausse-le quand il a servi.',
     'L\'adrénaline ne dure que le tour. Enlève la caisse de la table une fois ramassée.',
-  ], taille: 10.3),
+  ], taille: 9.6),
   _bloc('Les véhicules', const [
     'Les passagers ne tirent pas et ne peuvent pas être visés. Seul l\'éclaireur peut monter et descendre dans le même tour.',
     'Bélier : foncer sur un ennemi l\'élimine. Pose le jeton « Choc » : 10 cm de moins au tour suivant.',
     'Chaque dégât reçu par un véhicule couvre un rond rouge avec un jeton « Touché ». Quand tout est couvert, il explose : pose le disque « Boum » sous l\'épave. Les passagers et tous ceux qui touchent le disque sont éliminés.',
-  ], taille: 10.3),
+  ], taille: 9.6),
   _bloc('Les cartes événements', const [
     'Frappe aérienne : pose la cible. Elle tombe au début de ton prochain tour sur tous ceux qui la touchent encore.',
     'Fumigène : pose le nuage, et retire-le au début de ton prochain tour.',
     'Embuscade : pendant le tour d\'un adversaire, ton soldat caché derrière un décor tire le premier sur l\'ennemi qui s\'approche.',
     'Radio brouillée : donne le jeton à un adversaire ; ses véhicules ne bougent pas à son prochain tour. Il rend ensuite le jeton.',
     'Une carte jouée va à la défausse. Paquet vide ? Mélange la défausse.',
-  ], taille: 10.3),
+  ], taille: 9.6),
   _bloc('Les missions secrètes', const [
     'Réussie ? Montre-la aux autres : tu gagnes une carte événement et tu pioches une nouvelle mission. Trop dure ? Tu peux l\'échanger une fois par tour. Mission de véhicule mais plus de véhicule ? Échange-la tout de suite, c\'est gratuit.',
-  ], taille: 10.3),
+  ], taille: 9.6),
 ]);
 
 Widget get _aide => _page('Aide-mémoire', sousTitre: '1 point = 10 cm sur la table', [

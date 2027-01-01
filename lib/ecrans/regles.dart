@@ -52,9 +52,15 @@ class EcranRegles extends StatelessWidget {
     _section('À retenir', const [
       _Etape(Icons.close, 'Touché = éliminé', 'Couche la figurine. Le médecin peut la relever.'),
       _Etape(
-        Icons.fence,
+        Icons.shield,
         'Caché = protégé',
         'Derrière un décor ou un véhicule, on ne te touche pas.',
+      ),
+      _Etape(
+        Icons.fence,
+        'Barrière',
+        'Elle protège ceux qui sont derrière. Le bazooka et les véhicules la cassent : '
+            'couche-la pendant un tour.',
       ),
       _Etape(Icons.terrain, 'En hauteur', '+20 cm de portée.'),
       _Etape(Icons.grass, 'Tapis épais', 'On avance deux fois moins loin, sauf en 4x4.'),
@@ -63,6 +69,11 @@ class EcranRegles extends StatelessWidget {
         Icons.local_fire_department,
         'Véhicule détruit',
         'Il explose : tous ceux qui sont collés à lui sont éliminés.',
+      ),
+      _Etape(
+        Icons.oil_barrel,
+        'Bidon d\'essence',
+        'Tire dessus : boum ! Tous ceux à 10 cm ou moins sont éliminés, même les tiens.',
       ),
     ]),
     _section('Pour commencer', [
@@ -246,6 +257,20 @@ class EcranRegles extends StatelessWidget {
         _icone(Icons.grass),
         'Terrain difficile',
         'Tapis épais ou gravier : on avance deux fois moins loin. Les 4x4 l\'ignorent.',
+      ),
+      _ligne(
+        _icone(Icons.fence),
+        'Barrière',
+        'Elle protège les soldats placés derrière, sauf du bazooka (le mitrailleur) et des '
+            'véhicules : ils passent et la cassent. Couche-la pendant un tour de table, '
+            'puis relève-la.',
+      ),
+      _ligne(
+        _icone(Icons.oil_barrel),
+        'Bidon d\'essence',
+        'Un soldat peut tirer dessus au lieu de viser un ennemi. Il explose : tous les soldats '
+            'à 10 cm ou moins sont éliminés, y compris ceux de l\'équipe qui a tiré. '
+            'Retire ensuite le bidon.',
       ),
     ]),
     _section('Comment gagner', [

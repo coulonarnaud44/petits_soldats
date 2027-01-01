@@ -2,7 +2,7 @@ part of 'impression_test.dart';
 
 // Cinquième PDF : la notice de chaque joueur, en A6 recto verso (4 par feuille A4).
 
-const _armees = ['Armée verte', 'Armée sable', 'Armée bleue', 'Armée rouge'];
+const _armees = ['Vert foncé', 'Sable', 'Vert clair', 'Rouge foncé'];
 
 /// Les pouvoirs en quelques mots. 1 = 1 case du plateau, ou 10 cm sans plateau.
 String _pouvoirCourt(Classe c) => switch (c) {
@@ -111,7 +111,12 @@ List<Widget> _rectoNotice(Color teinte) => [
   _intertitre('À retenir'),
   for (final (icone, titre, texte) in const [
     (Icons.close, 'Touché = éliminé.', 'Couche la figurine.'),
-    (Icons.fence, 'Caché = protégé.', 'Derrière un décor ou un véhicule.'),
+    (Icons.shield, 'Caché = protégé.', 'Derrière un décor ou un véhicule.'),
+    (
+      Icons.fence,
+      'Barrière :',
+      'elle protège aussi, mais bazooka et véhicules la cassent. Couche-la un tour.',
+    ),
     (Icons.terrain, 'En hauteur,', 'tu tires à 2 de plus.'),
     (
       Icons.inventory_2,
@@ -127,6 +132,11 @@ List<Widget> _rectoNotice(Color teinte) => [
       Icons.local_fire_department,
       'Véhicule détruit : boum !',
       'À bord ou collés à lui, tous éliminés.',
+    ),
+    (
+      Icons.oil_barrel,
+      'Bidon d\'essence :',
+      'tire dessus, boum ! Tous ceux à 1 ou moins sont éliminés, même les tiens.',
     ),
     (Icons.lock, 'Mission réussie ?', 'Montre-la : une carte événement et une nouvelle mission.'),
     (

@@ -7,7 +7,9 @@ import 'package:petits_soldats/logique/caserne.dart';
 import 'package:petits_soldats/logique/modeles.dart';
 import 'package:petits_soldats/logique/partie.dart';
 import 'package:petits_soldats/logique/plateau.dart';
+import 'package:petits_soldats/logique/session.dart';
 import 'package:petits_soldats/logique/sons.dart';
+import 'package:petits_soldats/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Partie creer({int joueurs = 2, Reglages? reglages, List<int>? equipes, int graine = 1}) =>
@@ -321,6 +323,38 @@ void main() {
     expect(p.terminee, isFalse);
     p.resoudreExplosion({p.soldatsDe(ennemi).first.id});
     expect(p.gagnant, 1 - ennemi);
+  });
+
+  test('anciennes couleurs grise et violette : remplacées sans rien casser', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(couleursArmees.length, nombreArmees);
+    await Stockage.ecrireConfig(Reglages(), [
+      for (final c in [5, 0, 4]) ConfigJoueur(couleur: c, equipe: 0),
+    ]);
+    final (_, joueurs) = (await Stockage.lireConfig())!;
+    expect([for (final j in joueurs) j.couleur], [1, 0, 2]);
+
+    final b = Boite()
+      ..basculerArmee(4)
+      ..basculerArmee(5)
+      ..basculerArmee(0)
+      ..basculerArmee(3)
+      ..missionDe(5);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('boite', jsonEncode(b.toJson()));
+    final relue = await Boite.lire();
+    expect(relue.armees.every((a) => a < nombreArmees), isTrue);
+    expect(relue.armees.length, 2);
+    expect(relue.missionsEnCours, isEmpty);
+  });
+
+  test('bidon : tout le monde peut y passer, et la sauvegarde le retient', () {
+    final p = creer()..exploserBidon();
+    final relue = Partie.fromJson(jsonDecode(jsonEncode(p.toJson())) as Json);
+    expect(relue.bidonATraiter, isTrue);
+    relue.resoudreBidon({for (final s in relue.soldats) s.id});
+    expect(relue.bidonATraiter, isFalse);
+    expect([relue.terminee, relue.gagnant], [true, null]);
   });
 
   test('radio brouillée : pendant le tour de la cible, puis terminée', () {

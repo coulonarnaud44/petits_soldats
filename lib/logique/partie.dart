@@ -106,6 +106,9 @@ class Partie {
   int frappesATraiter = 0;
   final List<int> explosionsATraiter = [];
 
+  /// Un bidon d'essence vient de sauter : il reste à désigner les soldats touchés.
+  bool bidonATraiter = false;
+
   bool terminee = false;
 
   /// Équipe gagnante ; `null` avec [terminee] à vrai = égalité.
@@ -217,6 +220,22 @@ class Partie {
     if (explosionsATraiter.isEmpty) return;
     final v = vehicules[explosionsATraiter.removeAt(0)];
     _noter('${v.type.nom} ${deNom(joueurs[v.joueur].nom)} explose !');
+    for (final t in touches) {
+      _toucher(soldats[t]);
+    }
+    _verifierSurvivants();
+  }
+
+  void exploserBidon() {
+    bidonATraiter = true;
+    sons.add(Son.explosion);
+  }
+
+  /// Le bidon n'épargne personne, pas même l'équipe qui a tiré.
+  void resoudreBidon(Set<int> touches) {
+    if (!bidonATraiter) return;
+    bidonATraiter = false;
+    _noter('Un bidon d\'essence explose !');
     for (final t in touches) {
       _toucher(soldats[t]);
     }
@@ -356,7 +375,7 @@ class Partie {
 
   void _verifierSurvivants() {
     // Une explosion ou une frappe à régler peut encore tout changer.
-    if (terminee || explosionsATraiter.isNotEmpty || frappesATraiter > 0) return;
+    if (terminee || bidonATraiter || explosionsATraiter.isNotEmpty || frappesATraiter > 0) return;
     final restantes = equipes.where((e) => vivantsEquipe(e) > 0).toList();
     if (restantes.length > 1) return;
     _terminer(
@@ -401,6 +420,7 @@ class Partie {
     'passage': passage,
     'frappes': frappesATraiter,
     'explosions': explosionsATraiter,
+    'bidon': bidonATraiter,
     'terminee': terminee,
     'gagnant': gagnant,
     'raisonFin': raisonFin,
@@ -428,6 +448,7 @@ class Partie {
       ..toursJoues = j['toursJoues'] as int? ?? 0
       ..passage = j['passage'] as bool
       ..frappesATraiter = j['frappes'] as int
+      ..bidonATraiter = j['bidon'] as bool? ?? false
       ..terminee = j['terminee'] as bool
       ..gagnant = j['gagnant'] as int?
       ..raisonFin = j['raisonFin'] as String;
