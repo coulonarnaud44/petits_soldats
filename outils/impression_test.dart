@@ -758,7 +758,7 @@ Widget get _sommaire => _page('Avant d\'imprimer', sousTitre: 'Pour l\'adulte de
         ['PDF 3, page 3', '1 fois', 'Le dé 20 en papier'],
         ['PDF 3, pages 4 à 7', 'à volonté', 'Décor à plier : murets, tentes, maison, tour, sapins'],
         ['PDF 3, page 8', '1 par joueur', 'Diplôme et médailles'],
-        ['PDF 4, tout', '1 fois', 'Plateau à cases, 12 feuilles : remplace les réglettes'],
+        ['PDF 4, au choix', '1 fois', '10 plateaux à cases à assembler : remplacent les réglettes'],
       ])
         [_cel(l[0], gras: true), _cel(l[1]), _cel(l[2])],
     ],
@@ -1136,6 +1136,8 @@ void main() {
   test('le dé 20 en papier porte chaque numéro une seule fois', () {
     expect(_facesDe20.expand((f) => f).toList()..sort(), [for (var n = 1; n <= 20; n++) n]);
   });
+
+  _testerPlateaux();
 
   for (final e in pages.entries) {
     testWidgets(e.key, (t) async {

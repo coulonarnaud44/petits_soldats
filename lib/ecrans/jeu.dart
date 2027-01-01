@@ -92,8 +92,8 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         partie: p,
         titre: 'Boum !',
         texte:
-            '${v.type.nom} ${deNom(p.joueurs[v.joueur].nom)} explose. '
-            'Touche tous les soldats collés au véhicule ou à bord, amis ou ennemis.',
+            '${v.type.nom} ${deNom(p.joueurs[v.joueur].nom)} : '
+            'touche tous ceux qui sont à bord ou collés.',
         onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreExplosion(ids)),
       );
     }
@@ -102,7 +102,7 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         key: ValueKey('frappe-${p.tour}-${p.frappesATraiter}'),
         partie: p,
         titre: 'La frappe tombe !',
-        texte: 'Touche tous les soldats encore dans la zone visée.',
+        texte: 'Touche tous ceux qui sont encore dans la zone.',
         onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreFrappe(ids)),
       );
     }
@@ -339,33 +339,30 @@ class _DesignationState extends State<_Designation> {
     children: [
       Expanded(
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           children: [
-            Fiche(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.elasticOut,
-                    builder: (_, v, w) =>
-                        Transform.scale(scale: v, alignment: Alignment.centerLeft, child: w),
-                    child: Text(widget.titre, style: styleTitre(34, Teintes.danger)),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(widget.texte, style: const TextStyle(fontSize: 16, height: 1.35)),
-                  ChoixParArmee(
-                    partie: widget.partie,
-                    soldats: widget.partie.soldats.where((s) => s.vivant).toList(),
-                    choisis: _choisis,
-                    onSoldat: (s) => setState(() {
-                      if (!_choisis.remove(s.id)) _choisis.add(s.id);
-                    }),
-                  ),
-                ],
-              ),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.elasticOut,
+              builder: (_, v, w) =>
+                  Transform.scale(scale: v, alignment: Alignment.centerLeft, child: w),
+              child: Text(widget.titre, style: styleTitre(26, const Color(0xFFFFC9A3))),
             ),
+            Text(
+              widget.texte,
+              style: const TextStyle(fontSize: 16, color: Teintes.carton, height: 1.3),
+            ),
+            for (final j in widget.partie.joueurs)
+              if (widget.partie.soldatsDe(j.index).any((s) => s.vivant))
+                CarteArmee(
+                  partie: widget.partie,
+                  joueur: j,
+                  choisis: _choisis,
+                  onSoldat: (s) => setState(() {
+                    if (!_choisis.remove(s.id)) _choisis.add(s.id);
+                  }),
+                ),
           ],
         ),
       ),
@@ -392,34 +389,16 @@ class _Tour extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = session.partie;
     final j = p.joueurActif;
-    final soldats = p.soldatsDe(j.index);
-    final vehicules = p.vehiculesDe(j.index);
+    void soldat(Soldat s) =>
+        ouvrirFeuille<void>(context, FeuilleSoldat(session: session, id: s.id));
+    void vehicule(Vehicule v) =>
+        ouvrirFeuille<void>(context, FeuilleVehicule(session: session, id: v.id));
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: couleurArmee(j.couleur),
-                      border: Border.all(color: Teintes.carton, width: 2),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(j.nom, style: styleTitre(26, Teintes.carton))),
-                  if (p.reglages.mode == ModeVictoire.zone)
-                    Text(
-                      'Zone ${j.toursZone}/${p.reglages.toursZone}',
-                      style: styleTitre(18, Teintes.carton),
-                    ),
-                ],
-              ),
               if (j.radioBrouillee)
                 _alerte(iconeCarte(Carte.radio), 'Radio brouillée : tes véhicules sont bloqués.'),
               for (final e in p.effets)
@@ -429,8 +408,17 @@ class _Tour extends StatelessWidget {
                       ? 'Frappe annoncée par ${p.joueurs[e.auteur].nom} : sors de la zone !'
                       : 'Fumigène : pas de tir à travers le nuage.',
                 ),
+              CarteArmee(
+                partie: p,
+                joueur: j,
+                cle: 'mien',
+                aSonTour: true,
+                precision: _zone(p, j),
+                onSoldat: soldat,
+                onVehicule: vehicule,
+              ),
               if (j.mission != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 GrosBouton(
                   'Ma mission secrète'
                   '${j.missionsReussies == 0 ? '' : ' (déjà ${j.missionsReussies} !)'}',
@@ -439,42 +427,8 @@ class _Tour extends StatelessWidget {
                   onPressed: () => ouvrirFeuille<void>(context, FeuilleMission(session: session)),
                 ),
               ],
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final colonnes = max(2, c.maxWidth ~/ 190);
-                  final largeur = (c.maxWidth - 8 * (colonnes - 1)) / colonnes;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in soldats)
-                        SizedBox(
-                          width: largeur,
-                          child: TuileSoldat(
-                            key: ValueKey('mien-${s.id}'),
-                            partie: p,
-                            soldat: s,
-                            onTap: () => ouvrirFeuille<void>(
-                              context,
-                              FeuilleSoldat(session: session, id: s.id),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (vehicules.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final v in vehicules) _tuileVehicule(context, session, v)],
-                ),
-              ],
               if (p.reglages.mode == ModeVictoire.drapeau) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 GrosBouton(
                   'J\'ai ramené le drapeau !',
                   icone: Icons.flag,
@@ -482,13 +436,29 @@ class _Tour extends StatelessWidget {
                   onPressed: () => _drapeau(context),
                 ),
               ],
-              const SizedBox(height: 18),
-              Text('Qui est touché ?', style: styleTitre(20, Teintes.carton)),
+              const SizedBox(height: 10),
+              Text('Qui est touché ?', style: styleTitre(18, Teintes.carton)),
               for (final a in p.joueurs)
-                if (a.index != j.index) ...[
-                  const SizedBox(height: 8),
-                  _Armee(session: session, joueur: a),
-                ],
+                if (a.index != j.index)
+                  CarteArmee(
+                    partie: p,
+                    joueur: a,
+                    precision: [
+                      if (p.reglages.enEquipes && a.equipe == j.equipe) 'allié',
+                      if (_zone(p, a).isNotEmpty) _zone(p, a),
+                    ].join(', '),
+                    onSoldat: soldat,
+                    onVehicule: vehicule,
+                    action: a.main.isEmpty
+                        ? null
+                        : TextButton(
+                            onPressed: () => ouvrirFeuille<void>(
+                              context,
+                              FeuilleCartes(session: session, joueur: a.index),
+                            ),
+                            child: Text('Cartes (${a.main.length})'),
+                          ),
+                  ),
             ],
           ),
         ),
@@ -516,6 +486,9 @@ class _Tour extends StatelessWidget {
       ],
     );
   }
+
+  String _zone(Partie p, Joueur j) =>
+      p.reglages.mode == ModeVictoire.zone ? 'zone ${j.toursZone}/${p.reglages.toursZone}' : '';
 
   Future<void> _drapeau(BuildContext context) async {
     final sur = await confirmer(
@@ -571,81 +544,6 @@ Widget _alerte(IconData icone, String texte) => Padding(
     ],
   ),
 );
-
-Widget _tuileVehicule(BuildContext context, Session session, Vehicule v) => TuileChoix(
-  key: ValueKey('vehicule-${v.id}'),
-  image: DessinVehicule(
-    type: v.type,
-    couleur: v.detruit
-        ? const Color(0xFF8A8A80)
-        : couleurArmee(session.partie.joueurs[v.joueur].couleur),
-    taille: 64,
-  ),
-  nom: v.type.nom,
-  detail: v.detruit
-      ? 'Détruit'
-      : 'Dépl. ${v.type.deplacement * session.partie.reglages.cmParPoint}\nRésist. ${v.resistance}',
-  onTap: v.detruit
-      ? null
-      : () => ouvrirFeuille<void>(context, FeuilleVehicule(session: session, id: v.id)),
-);
-
-/// Une autre armée : on touche directement le soldat ou le véhicule atteint.
-class _Armee extends StatelessWidget {
-  const _Armee({required this.session, required this.joueur});
-  final Session session;
-  final Joueur joueur;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = session.partie;
-    final soldats = p.soldatsDe(joueur.index);
-    final enVie = soldats.where((s) => s.vivant).length;
-    final allie = p.reglages.enEquipes && joueur.equipe == p.joueurActif.equipe;
-    return Fiche(
-      marge: const EdgeInsets.fromLTRB(12, 8, 8, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${joueur.nom} : $enVie en vie${allie ? ' (allié)' : ''}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (joueur.main.isNotEmpty)
-                TextButton(
-                  onPressed: () => ouvrirFeuille<void>(
-                    context,
-                    FeuilleCartes(session: session, joueur: joueur.index),
-                  ),
-                  child: Text('Cartes (${joueur.main.length})'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in soldats)
-                TuileChoix.soldat(
-                  p,
-                  s,
-                  key: ValueKey('soldat-${s.id}'),
-                  onTap: () =>
-                      ouvrirFeuille<void>(context, FeuilleSoldat(session: session, id: s.id)),
-                ),
-              for (final v in p.vehiculesDe(joueur.index)) _tuileVehicule(context, session, v),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // --- Fin de partie ---------------------------------------------------------
 

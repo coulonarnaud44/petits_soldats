@@ -8,6 +8,7 @@ import '../composants/communs.dart';
 import '../composants/figurine.dart';
 import '../composants/insigne.dart';
 import '../composants/tirage.dart';
+import '../composants/tuiles.dart';
 import '../logique/boite.dart';
 import '../logique/caserne.dart';
 import '../logique/modeles.dart';
@@ -28,18 +29,32 @@ Future<T?> ouvrirFeuille<T>(BuildContext context, Widget contenu) => showModalBo
 /// Exécute une action et affiche ce qu'elle a ajouté au journal.
 void agirEtAnnoncer(BuildContext context, Session session, void Function(Partie p) action) {
   final avant = session.partie.journal.length;
+  List<int> enVie() => [
+    for (final j in session.partie.joueurs)
+      session.partie.soldatsDe(j.index).where((s) => s.vivant).length,
+  ];
+  final vivants = enVie();
   final messager = ScaffoldMessenger.of(context);
   session.agir(action);
   final lignes = session.partie.journal.skip(avant).toList();
-  if (session.partie.terminee) messager.hideCurrentSnackBar();
-  if (lignes.isEmpty || session.partie.terminee) return;
+  final pertes = [for (final (i, n) in enVie().indexed) vivants[i] - n];
+  final total = pertes.fold(0, (a, b) => a + b);
+  // Plusieurs soldats d'un coup : un résumé par armée, le détail est au journal
+  final texte = total < 2
+      ? lignes.join('\n')
+      : '$total éliminés : ${[for (final (i, n) in pertes.indexed)
+          if (n > 0) '${session.partie.joueurs[i].nom} $n'].join(', ')}';
+  // Une explosion s'annonce déjà en grand : le message cacherait les soldats à désigner
+  final inutile = session.partie.terminee || session.partie.explosionsATraiter.isNotEmpty;
+  if (inutile) messager.hideCurrentSnackBar();
+  if (lignes.isEmpty || inutile) return;
   messager
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         // Au-dessus des boutons du bas, qui doivent rester accessibles
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 84),
-        content: Text(lignes.join('\n')),
+        content: Text(texte),
       ),
     );
 }
@@ -121,6 +136,16 @@ class FeuilleSoldat extends StatelessWidget {
               icon: const Icon(Icons.edit),
               onPressed: () => _surnommer(context, s),
             ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 16,
+          runSpacing: 4,
+          children: [
+            Mesure(iconeDeplacement, 'Avance ${p.deplacement(s) * p.reglages.cmParPoint} cm'),
+            Mesure(iconePortee, 'Tire à ${p.portee(s) * p.reglages.cmParPoint} cm'),
+            Mesure(iconeDegats, '${s.classe.degats} dégât${s.classe.degats > 1 ? 's' : ''}'),
           ],
         ),
         const SizedBox(height: 8),
@@ -256,7 +281,8 @@ class FeuilleVehicule extends StatelessWidget {
                   Text(v.type.nom, style: styleTitre(22)),
                   Text(j.nom, style: _texte),
                   Text(
-                    'Résistance ${v.resistance} sur ${v.type.resistance}, places ${v.type.places}',
+                    'Avance ${v.type.deplacement * p.reglages.cmParPoint} cm, '
+                    'résistance ${v.resistance} sur ${v.type.resistance}, places ${v.type.places}',
                     style: _texte,
                   ),
                 ],

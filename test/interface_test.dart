@@ -62,6 +62,10 @@ Future<void> chercher(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+/// Tout tient à l'écran : rien à faire défiler.
+void sansDefiler(WidgetTester t) =>
+    expect(t.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent, 0);
+
 /// Touche une tuile repérée par sa clé, en faisant défiler si besoin.
 Future<void> viser(WidgetTester t, String cle) async {
   final f = find.byKey(ValueKey(cle));
@@ -227,8 +231,9 @@ void main() {
     await toucher(t, garde.evaluate().isEmpty ? find.text('Compris !') : garde);
     expect((await Boite.lire()).gardees.single.armee, 0);
 
-    final ancien = find.widgetWithText(ListTile, sortie.nom);
-    await t.scrollUntilVisible(ancien, 150, scrollable: find.byType(Scrollable).first);
+    // Deux caisses de suite peuvent donner le même bonus
+    final ancien = find.widgetWithText(ListTile, sortie.nom).first;
+    await chercher(t, find.text('Derniers tirages'));
     await photo(t, '38_bas');
     lus.clear();
     await toucher(t, ancien);
@@ -483,6 +488,7 @@ void main() {
     final autre = 1 - session.partie.actif;
     final cible = session.partie.soldatsDe(autre).first.id;
     await photo(t, '10_tour');
+    sansDefiler(t);
     await viser(t, 'soldat-$cible');
     await photo(t, '11_fiche');
     await toucher(t, find.text('Éliminé').last);
@@ -513,7 +519,7 @@ void main() {
     await toucher(t, find.byTooltip('Donner un surnom'));
     await t.enterText(find.byType(TextField), 'Rambo');
     await toucher(t, find.text('Valider'));
-    expect(find.text('1. Rambo'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^1. Rambo')), findsOneWidget);
   });
 
   testWidgets('véhicule touché jusqu\'à l\'explosion', (t) async {
@@ -526,10 +532,35 @@ void main() {
     await photo(t, '14_vehicule');
     await toucher(t, find.text('Touché : il explose !'));
     expect(find.text('Boum !'), findsOneWidget);
+    sansDefiler(t);
     await viser(t, 'soldat-${session.partie.soldatsDe(autre).first.id}');
     await photo(t, '15_explosion');
     await toucher(t, find.text('Valider : 1 touché'));
     expect(session.partie.vivantsEquipe(autre), 5);
+  });
+
+  testWidgets('explosion à quatre armées : tout le monde visible sans défiler', (t) async {
+    final session = await ouvrirPartie(t, joueurs: 4);
+    session.agir((p) {
+      p
+        ..toucher(p.soldats[1])
+        ..toucher(p.soldats[8]);
+      final v = p.vehicules.first;
+      while (!v.detruit) {
+        p.toucherVehicule(v);
+      }
+    });
+    await t.pumpAndSettle();
+    sansDefiler(t);
+    for (final id in [0, 2, 7]) {
+      await t.tap(find.byKey(ValueKey('soldat-$id')));
+    }
+    await t.pumpAndSettle();
+    await photo(t, '18_explosion_quatre');
+    await toucher(t, find.text('Valider : 3 touchés'));
+    expect([0, 2, 7].any((id) => session.partie.soldats[id].vivant), isFalse);
+    expect(find.text('3 éliminés : Léo 2, Emma 1'), findsOneWidget);
+    await photo(t, '18b_apres_explosion');
   });
 
   testWidgets('cartes : frappe, puis embuscade pendant le tour adverse', (t) async {
