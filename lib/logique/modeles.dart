@@ -30,7 +30,16 @@ enum Classe {
     2,
     'Tir de suppression',
     'Peut diviser ses 2 dégâts sur 2 cibles côte à côte.',
-    'grosse arme ou bazooka',
+    'mitrailleuse, souvent sur un pied',
+  ),
+  bazooka(
+    'Bazooka',
+    2,
+    3,
+    1,
+    'Tir lourd',
+    'Casse les barrières et enlève 2 vies aux véhicules.',
+    'gros tube sur l\'épaule',
   ),
   sniper(
     'Sniper',
@@ -228,9 +237,19 @@ class ConfigJoueur {
     required this.equipe,
     Map<Classe, int>? soldats,
     Map<TypeVehicule, int>? vehicules,
-  }) : soldats = soldats ?? {for (final c in Classe.values) c: c == Classe.assaut ? 2 : 1},
+  }) : soldats = soldats ?? _escouadeDeBase(),
        vehicules =
            vehicules ?? {for (final t in TypeVehicule.values) t: t == TypeVehicule.voiture ? 1 : 0};
+
+  /// Six soldats : deux assauts et un de chaque, le bazooka en option.
+  static Map<Classe, int> _escouadeDeBase() => {
+    for (final c in Classe.values)
+      c: switch (c) {
+        Classe.assaut => 2,
+        Classe.bazooka => 0,
+        _ => 1,
+      },
+  };
 
   static const int soldatsMin = 6;
   static const int soldatsMax = 8;

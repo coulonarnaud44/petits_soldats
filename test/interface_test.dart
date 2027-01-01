@@ -572,8 +572,11 @@ void main() {
     for (final j in [moi, 1 - moi]) {
       await toucher(t, find.byKey(ValueKey('soldat-${session.partie.soldatsDe(j).first.id}')));
     }
+    final v = session.partie.vehiculesDe(moi).first;
+    await toucher(t, find.byKey(ValueKey('vehicule-${v.id}')));
     await photo(t, '18c_bidon');
-    await toucher(t, find.text('Valider : 2 touchés'));
+    await toucher(t, find.text('Valider : 3 touchés'));
+    expect(session.partie.vehicules[v.id].resistance, v.type.resistance - 1);
     expect(
       [
         for (final e in [0, 1]) session.partie.vivantsEquipe(e),

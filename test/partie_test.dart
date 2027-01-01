@@ -355,6 +355,22 @@ void main() {
     relue.resoudreBidon({for (final s in relue.soldats) s.id});
     expect(relue.bidonATraiter, isFalse);
     expect([relue.terminee, relue.gagnant], [true, null]);
+
+    // Un véhicule à sa dernière vie explose à cause du bidon
+    final v = p.vehicules.first;
+    for (var i = 1; i < v.type.resistance; i++) {
+      p.toucherVehicule(v);
+    }
+    p.resoudreBidon({}, {v.id});
+    expect(p.explosionsATraiter, [v.id]);
+  });
+
+  test('bazooka : au choix dans l\'escouade, absent des anciennes sauvegardes', () {
+    final c = ConfigJoueur(couleur: 0, equipe: 0);
+    expect([c.totalSoldats, c.soldats[Classe.bazooka], c.erreur], [6, 0, null]);
+    final j = jsonDecode(jsonEncode(c.toJson())) as Json;
+    (j['soldats'] as Json).remove('bazooka');
+    expect(ConfigJoueur.fromJson(j).totalSoldats, 6);
   });
 
   test('radio brouillée : pendant le tour de la cible, puis terminée', () {

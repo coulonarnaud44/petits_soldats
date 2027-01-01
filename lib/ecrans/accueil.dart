@@ -26,7 +26,14 @@ class EcranAccueil extends StatefulWidget {
 }
 
 class _EcranAccueilState extends State<EcranAccueil> with RouteAware {
-  static const _bruits = [Son.carte, Son.touche, Son.explosion, Son.frappe, Son.retour];
+  static const _bruits = [
+    Son.carte,
+    Son.touche,
+    Son.vehicule,
+    Son.explosion,
+    Son.frappe,
+    Son.retour,
+  ];
 
   Partie? _enCours;
 

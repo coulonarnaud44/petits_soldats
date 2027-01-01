@@ -94,7 +94,7 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         texte:
             '${v.type.nom} ${deNom(p.joueurs[v.joueur].nom)} : '
             'touche tous ceux qui sont à bord ou collés.',
-        onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreExplosion(ids)),
+        onValider: (c, ids, _) => agirEtAnnoncer(c, session, (p) => p.resoudreExplosion(ids)),
       );
     }
     if (p.bidonATraiter) {
@@ -103,9 +103,11 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         partie: p,
         titre: 'Le bidon explose !',
         texte:
-            'Touche tous ceux qui sont à ${p.reglages.cmParPoint} cm ou moins, '
+            'Touche soldats et véhicules à ${p.reglages.cmParPoint} cm ou moins, '
             'même dans ton équipe.',
-        onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreBidon(ids)),
+        avecVehicules: true,
+        onValider: (c, ids, vehicules) =>
+            agirEtAnnoncer(c, session, (p) => p.resoudreBidon(ids, vehicules)),
       );
     }
     if (p.frappesATraiter > 0) {
@@ -114,7 +116,7 @@ class _EcranJeuState extends State<EcranJeu> with EcranAllume {
         partie: p,
         titre: 'La frappe tombe !',
         texte: 'Touche tous ceux qui sont encore dans la zone.',
-        onValider: (c, ids) => agirEtAnnoncer(c, session, (p) => p.resoudreFrappe(ids)),
+        onValider: (c, ids, _) => agirEtAnnoncer(c, session, (p) => p.resoudreFrappe(ids)),
       );
     }
     return _Tour(session: session);
@@ -332,11 +334,15 @@ class _Designation extends StatefulWidget {
     required this.titre,
     required this.texte,
     required this.onValider,
+    this.avecVehicules = false,
   });
   final Partie partie;
   final String titre;
   final String texte;
-  final void Function(BuildContext, Set<int>) onValider;
+
+  /// Reçoit les soldats puis les véhicules désignés.
+  final void Function(BuildContext, Set<int>, Set<int>) onValider;
+  final bool avecVehicules;
 
   @override
   State<_Designation> createState() => _DesignationState();
@@ -344,6 +350,12 @@ class _Designation extends StatefulWidget {
 
 class _DesignationState extends State<_Designation> {
   final Set<int> _choisis = {};
+  final Set<int> _vehicules = {};
+  int get _total => _choisis.length + _vehicules.length;
+
+  void _basculer(Set<int> parmi, int id) => setState(() {
+    if (!parmi.remove(id)) parmi.add(id);
+  });
 
   @override
   Widget build(BuildContext context) => Column(
@@ -369,10 +381,11 @@ class _DesignationState extends State<_Designation> {
                 CarteArmee(
                   partie: widget.partie,
                   joueur: j,
+                  designation: true,
                   choisis: _choisis,
-                  onSoldat: (s) => setState(() {
-                    if (!_choisis.remove(s.id)) _choisis.add(s.id);
-                  }),
+                  vehiculesChoisis: _vehicules,
+                  onSoldat: (s) => _basculer(_choisis, s.id),
+                  onVehicule: widget.avecVehicules ? (v) => _basculer(_vehicules, v.id) : null,
                 ),
           ],
         ),
@@ -380,10 +393,10 @@ class _DesignationState extends State<_Designation> {
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
         child: GrosBouton(
-          _choisis.isEmpty
+          _total == 0
               ? 'Personne n\'est touché'
-              : 'Valider : ${_choisis.length} touché${_choisis.length > 1 ? 's' : ''}',
-          onPressed: () => widget.onValider(context, _choisis),
+              : 'Valider : $_total touché${_total > 1 ? 's' : ''}',
+          onPressed: () => widget.onValider(context, _choisis, _vehicules),
         ),
       ),
     ],

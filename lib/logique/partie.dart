@@ -232,12 +232,16 @@ class Partie {
   }
 
   /// Le bidon n'épargne personne, pas même l'équipe qui a tiré.
-  void resoudreBidon(Set<int> touches) {
+  void resoudreBidon(Set<int> touches, [Set<int> vehiculesTouches = const {}]) {
     if (!bidonATraiter) return;
     bidonATraiter = false;
     _noter('Un bidon d\'essence explose !');
     for (final t in touches) {
       _toucher(soldats[t]);
+    }
+    // Un véhicule à sa dernière vie explose à son tour
+    for (final v in vehiculesTouches) {
+      toucherVehicule(vehicules[v]);
     }
     _verifierSurvivants();
   }

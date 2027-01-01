@@ -73,7 +73,7 @@ class EcranRegles extends StatelessWidget {
       _Etape(
         Icons.oil_barrel,
         'Bidon d\'essence',
-        'Tire dessus : boum ! Tous ceux à 10 cm ou moins sont éliminés, même les tiens.',
+        'Tire dessus : boum ! Les soldats à 10 cm ou moins sont éliminés, même les tiens. Les véhicules perdent une vie.',
       ),
     ]),
     _section('Pour commencer', [
@@ -261,7 +261,7 @@ class EcranRegles extends StatelessWidget {
       _ligne(
         _icone(Icons.fence),
         'Barrière',
-        'Elle protège les soldats placés derrière, sauf du bazooka (le mitrailleur) et des '
+        'Elle protège les soldats placés derrière, sauf du bazooka et des '
             'véhicules : ils passent et la cassent. Couche-la pendant un tour de table, '
             'puis relève-la.',
       ),
@@ -269,7 +269,8 @@ class EcranRegles extends StatelessWidget {
         _icone(Icons.oil_barrel),
         'Bidon d\'essence',
         'Un soldat peut tirer dessus au lieu de viser un ennemi. Il explose : tous les soldats '
-            'à 10 cm ou moins sont éliminés, y compris ceux de l\'équipe qui a tiré. '
+            'à 10 cm ou moins sont éliminés, y compris ceux de l\'équipe qui a tiré, et les '
+            'véhicules perdent une vie. '
             'Retire ensuite le bidon.',
       ),
     ]),

@@ -9,6 +9,7 @@ String _pouvoirCourt(Classe c) => switch (c) {
   Classe.eclaireur => 'Monte et descend de voiture au même tour.',
   Classe.assaut => '+1 dégât si la cible est à 1 ou moins.',
   Classe.mitrailleur => 'Peut toucher 2 cibles côte à côte.',
+  Classe.bazooka => 'Casse les barrières. Véhicule : 2 vies en moins.',
   Classe.sniper => 'Bouge ou tire, jamais les deux.',
   Classe.medecin => 'Au lieu de tirer, relève un soldat à côté de lui.',
 };
@@ -136,7 +137,7 @@ List<Widget> _rectoNotice(Color teinte) => [
     (
       Icons.oil_barrel,
       'Bidon d\'essence :',
-      'tire dessus, boum ! Tous ceux à 1 ou moins sont éliminés, même les tiens.',
+      'boum à 1 autour ! Soldats éliminés, même les tiens. Véhicules : 1 vie en moins.',
     ),
     (Icons.lock, 'Mission réussie ?', 'Montre-la : une carte événement et une nouvelle mission.'),
     (

@@ -112,7 +112,9 @@ class CarteArmee extends StatelessWidget {
     required this.joueur,
     required this.onSoldat,
     this.onVehicule,
+    this.designation = false,
     this.choisis = const {},
+    this.vehiculesChoisis = const {},
     this.cle = 'soldat',
     this.aSonTour = false,
     this.precision = '',
@@ -122,9 +124,13 @@ class CarteArmee extends StatelessWidget {
   final Joueur joueur;
   final ValueChanged<Soldat> onSoldat;
 
-  /// Sans cette action, les véhicules et les soldats éliminés ne sont pas montrés.
+  /// Sans cette action, les véhicules ne sont pas montrés.
   final ValueChanged<Vehicule>? onVehicule;
+
+  /// On désigne les victimes d'une explosion : les éliminés ne sont pas montrés.
+  final bool designation;
   final Set<int> choisis;
+  final Set<int> vehiculesChoisis;
 
   /// Début de la clé de chaque soldat.
   final String cle;
@@ -138,7 +144,7 @@ class CarteArmee extends StatelessWidget {
   Widget build(BuildContext context) {
     final tous = partie.soldatsDe(joueur.index);
     final enVie = tous.where((s) => s.vivant).length;
-    final montres = onVehicule == null ? tous.where((s) => s.vivant).toList() : tous;
+    final montres = designation ? tous.where((s) => s.vivant).toList() : tous;
     final couleur = couleurArmee(joueur.couleur);
     return Container(
       margin: const EdgeInsets.only(top: 8),
@@ -184,12 +190,14 @@ class CarteArmee extends StatelessWidget {
               ),
               if (onVehicule != null)
                 for (final v in partie.vehiculesDe(joueur.index))
-                  _JetonVehicule(
-                    key: ValueKey('vehicule-${v.id}'),
-                    vehicule: v,
-                    couleur: couleur,
-                    onTap: v.detruit ? null : () => onVehicule!(v),
-                  ),
+                  if (!designation || !v.detruit)
+                    _JetonVehicule(
+                      key: ValueKey('vehicule-${v.id}'),
+                      vehicule: v,
+                      couleur: couleur,
+                      choisi: vehiculesChoisis.contains(v.id),
+                      onTap: v.detruit ? null : () => onVehicule!(v),
+                    ),
               ?action,
             ],
           ),
@@ -314,10 +322,12 @@ class _JetonVehicule extends StatelessWidget {
     super.key,
     required this.vehicule,
     required this.couleur,
+    required this.choisi,
     required this.onTap,
   });
   final Vehicule vehicule;
   final Color couleur;
+  final bool choisi;
   final VoidCallback? onTap;
 
   @override
@@ -325,13 +335,16 @@ class _JetonVehicule extends StatelessWidget {
     final v = vehicule;
     return Semantics(
       button: true,
+      selected: choisi,
       label: v.detruit
           ? '${v.type.nom}, détruit'
           : '${v.type.nom}, résistance ${v.resistance} sur ${v.type.resistance}',
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: Teintes.cartonSombre.withValues(alpha: v.detruit ? .45 : 1),
+        color: choisi
+            ? Teintes.action
+            : Teintes.cartonSombre.withValues(alpha: v.detruit ? .45 : 1),
         borderRadius: BorderRadius.circular(10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

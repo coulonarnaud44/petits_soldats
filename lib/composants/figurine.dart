@@ -141,6 +141,18 @@ class _PeintreSoldat extends CustomPainter {
       ..._tete(68, 24),
     ],
     Classe.mitrailleur => [
+      _Piece.trait([_p(92, 62), _p(82, 105)], 3.5),
+      _Piece.trait([_p(92, 62), _p(103, 105)], 3.5),
+      _Piece.trait([_p(44, 80), _p(34, 104), _p(14, 105)], 11),
+      _Piece.trait([_p(48, 80), _p(68, 85), _p(66, 105)], 11),
+      _Piece.trait([_p(50, 58), _p(46, 78)], 21),
+      _Piece.forme(_rect(68, 62, 14, 17, 2)),
+      _Piece.trait([_p(54, 62), _p(115, 58)], 5),
+      _Piece.trait([_p(58, 62), _p(88, 60)], 11),
+      _Piece.trait([_p(50, 58), _p(52, 74), _p(63, 66)], 8),
+      ..._tete(50, 32),
+    ],
+    Classe.bazooka => [
       _Piece.trait([_p(50, 80), _p(38, 104), _p(18, 105)], 11),
       _Piece.trait([_p(54, 80), _p(78, 82), _p(78, 105)], 12),
       _Piece.trait([_p(54, 58), _p(52, 78)], 22),
@@ -180,7 +192,8 @@ class _PeintreSoldat extends CustomPainter {
     final tete = switch (classe) {
       Classe.assaut => _p(58, 24),
       Classe.eclaireur => _p(68, 24),
-      Classe.mitrailleur => _p(56, 34),
+      Classe.mitrailleur => _p(50, 32),
+      Classe.bazooka => _p(56, 34),
       Classe.sniper => _p(62, 70),
       Classe.medecin => _p(58, 25),
     };

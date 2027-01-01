@@ -791,9 +791,9 @@ Widget get _regles => _page('Petits Soldats & Véhicules', sousTitre: 'La versio
     'La cible doit être à portée et visible. Les dégâts donnent le nombre d\'ennemis éliminés.',
     'Soldat éliminé : couche la figurine et retourne sa carte. S\'il revient en jeu, retourne-la dans l\'autre sens.',
     'En hauteur (livre, coussin, marche) : +20 cm de portée. À couvert derrière un décor ou un véhicule : on ne peut pas être touché.',
-    'Barrière : elle protège les soldats derrière, sauf du bazooka (le mitrailleur) et des véhicules : ils passent et la cassent. Couche-la pendant un tour de table, puis relève-la.',
+    'Barrière : elle protège les soldats derrière, sauf du bazooka et des véhicules : ils passent et la cassent. Couche-la pendant un tour de table, puis relève-la.',
     'Terrain difficile (tapis épais, gravier) : on avance deux fois moins loin, sauf en 4x4.',
-    'Bidon d\'essence : un soldat peut tirer dessus. Il explose : tous les soldats à 10 cm ou moins sont éliminés, même ceux de l\'équipe qui a tiré. Retire ensuite le bidon.',
+    'Bidon d\'essence : un soldat peut tirer dessus. Il explose : tous les soldats à 10 cm ou moins sont éliminés, même ceux de l\'équipe qui a tiré, et les véhicules perdent une vie. Retire ensuite le bidon.',
   ], taille: 9.6),
   _bloc('Les caisses', const [
     'Un soldat qui passe dessus pioche une carte bonus et la pose sur sa carte. Un seul bonus à la fois ; défausse-le quand il a servi.',
@@ -1004,9 +1004,10 @@ void main() {
   };
 
   const armee = [
-    (Classe.eclaireur, 3),
+    (Classe.eclaireur, 2),
     (Classe.assaut, 4),
-    (Classe.mitrailleur, 3),
+    (Classe.mitrailleur, 2),
+    (Classe.bazooka, 2),
     (Classe.sniper, 2),
     (Classe.medecin, 2),
   ];
